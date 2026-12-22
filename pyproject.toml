@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanoinfer-educational"
+version = "0.0.1"
+description = "Educational inference engine starter"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.4", "transformers>=4.50", "safetensors>=0.4", "numpy>=1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9", "psutil>=5.9"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "integration: opt-in pretrained model tests",
+    "cuda: opt-in CUDA tests",
+]
+addopts = "-m 'not integration and not cuda'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
