@@ -1,5 +1,5 @@
 # Project progress
-State — InferGrain 0.0.1 wheel verified on Windows CPU and Colab Linux CPU/CUDA. No public release.
+State — InferGrain 0.0.1 published on TestPyPI and verified on Windows CPU. Production PyPI pending.
 
 The current package, import and command are `infergrain`. Earlier entries
 retain the names used when the experiments ran. For current commands see
@@ -19,16 +19,34 @@ retain the names used when the experiments ran. For current commands see
 - [x] Phase 4D — extended GPU comparison with Hugging Face
 - [x] Phase 5 — local packaging
 - [x] Phase 5 — hosted wheel validation
+- [x] TestPyPI 0.0.1 publication and installed wheel verification
 
 ## Recorded evidence
+### 2026-12-23 — TestPyPI 0.0.1
+
+Downloaded the wheel and source archive via the TestPyPI JSON API. Both
+[SHA-256 values](docs/RELEASE.md#testpypi-001-published-files) matched.
+The registry's wheel provenance reports Mohitmhatre32/InferGrain,
+publish-testpypi.yml and the testpypi environment. The README and 51
+project files in the source archive matched the checkout at d6e3054 after
+line ending normalization. Python modules in the published wheel matched
+the local Colab candidate byte for byte. GPU tests used that earlier build.
+
+Installed the downloaded wheel in a new Windows Python 3.12.10 venv with
+dependencies from the local wheel cache. pip check passed. From a temporary
+directory, `python -I -m pytest -q -o pythonpath=. <absolute-tests-directory> --import-mode=importlib`
+passed 103 tests with 7 deselected and three existing Transformers warnings.
+The console reported 0.0.1, CPU generation reproduced the expected 16 IDs,
+and the cached benchmark wrote five JSON samples and one CSV summary row.
+
 ### TestPyPI workflow preparation
 
 Added a manual TestPyPI workflow with publication disabled by default.
 Checked YAML structure, job permissions, artifact names and the endpoint.
 From outside the checkout, the installed Windows CPU candidate passed
 `python -I -m pytest -q -o pythonpath=. <absolute-tests-directory> --import-mode=importlib`
-with 103 passed, 7 deselected and three existing warnings. The hosted
-build, Twine checks and publishing have not run. See the
+with 103 passed, 7 deselected and three existing warnings. The supplied
+GitHub dry run at d6e3054 passed with upload skipped. See the
 [rehearsal instructions](docs/RELEASE.md#testpypi-rehearsal).
 
 ### 2026-12-23 — InferGrain 0.0.1 wheel on Colab

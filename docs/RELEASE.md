@@ -90,6 +90,28 @@ from the selected commit. Their hashes can differ from the local Colab
 candidate. A checked upload box authorizes that run to publish its own
 tested build to TestPyPI. There is no production publishing job.
 
+### TestPyPI 0.0.1 published files
+
+The [TestPyPI release](https://test.pypi.org/project/infergrain/0.0.1/)
+has its own [file digests](https://test.pypi.org/pypi/infergrain/0.0.1/json).
+The wheel contains the same Python files as the local Colab candidate.
+The build used setuptools 84.2.1 instead of 80.9.0. The wheel metadata
+line endings, generator and RECORD differ.
+
+| TestPyPI file | SHA-256 |
+|---|---|
+| `infergrain-0.0.1-py3-none-any.whl` | `d95e9bfe83406850d8c39d73cac50acca05ec67b5c91a18ab71249b4da1e39b8` |
+| `infergrain-0.0.1.tar.gz` | `79ecb94dbac963515182cb0c8d3c5123d9b65f1c29818d0cad5a1f42217f8e3e` |
+
+For a smoke test in a fresh environment with the runtime dependencies
+already installed from trusted sources, run outside the checkout
+
+```sh
+python -m pip install --index-url https://test.pypi.org/simple/ --only-binary=:all: --no-deps infergrain==0.0.1
+python -m pip check
+infergrain --version
+```
+
 ## Dependency and model review
 
 Runtime libraries are installed separately. Review the exact releases,
