@@ -65,13 +65,92 @@ mask after checking its shape because attention builds the mask for each length.
 Prefill computes all input tokens; greedy picks argmax of last logits; next step consumes one token. Cache old K/V for each layer. Memory grows with sequence length; attention still reads previous keys/values.
 Exercise: draw P=3,T=2 mask with absolute offsets. Compare cached vs uncached logits for every step and record time for 16/128 context. Calculate theoretical cache memory for 12 layers, 12 heads, head dim 64 and 256 positions in FP32; compare measured allocation without claiming they are identical.
 
+### Phase 2A walkthrough
+Three cached tokens and two new tokens give absolute query positions 3 and 4.
+Each head scores five keys. A 1 means visible.
+
+```text
+key position    0 1 2 3 4
+query 3         1 1 1 1 0
+query 4         1 1 1 1 1
+```
+
+For GPT-2 Small, each layer concatenates old and new keys along the token axis,
+[1,12,3,64] plus [1,12,2,64] → [1,12,5,64]. Values grow identically.
+Only the two new queries are needed. Attention still reads all visible keys
+and values, and concatenation copies the prefix on each step.
+
+With 16 prompt tokens and 16 outputs, prefill predicts output 1. The next 15
+passes consume outputs 1 through 15. The final cache length is 31 since output
+16 has not been forwarded. Each stored position costs 2 × 12 × 768 × 4 bytes
+in FP32. At 256 positions that is 18 MiB of tensor data, excluding temporary
+copies and allocator overhead. This is a calculation, not measured process memory.
+
+### Phase 2B walkthrough
+Suppose a request for 16 outputs spends 100 ms producing its first token
+and 500 ms producing the rest. Decode speed is 15 / 0.5 = 30 tokens/s.
+Overall speed is 16 / 0.6 ≈ 26.7 tokens/s. A longer prompt can increase
+first-token latency even if later tokens arrive at the same rate.
+
+For a fair engine comparison, fix prompt and output lengths, hardware,
+thread count, dtype, weights and cache mode. Compare caching on and off
+within the same engine to answer a different question. Look at raw trials
+before interpreting small median differences. With only five observations
+the nearest-rank 95th percentile is just the largest value observed.
+
 ## 3 — Quantization
 A weight is approximated by q*scale. Lower bit width trades representational precision for storage, potential bandwidth savings. Packing, scale metadata and compute are separate concerns.
 Exercise: quantize [-1,-0.5,0,0.5,1] using symmetric INT8 and reconstruct. Explain rounding and zero scales. Pack two signed 4-bit codes into one byte. Measure errors and model weight bytes; inspect runtime allocations separately.
 
+### Phase 3A worked example
+For a row [-1, -0.5, 0, 0.5, 1], the largest magnitude is 1.
+Divide by 127 to get the scale. Divide each weight by that scale and
+round to the nearest integer, with ties going to the even integer.
+The codes are [-127, -64, 0, 64, 127]. Multiplying by 1/127 reconstructs
+approximately [-1, -0.50394, 0, 0.50394, 1]. Zero rows get scale 1 and
+all-zero codes, avoiding division by zero.
+
+One GPT-2 MLP expansion has 3072 rows of 768 weights. Its 9,437,184 FP32
+bytes become 2,359,296 code bytes plus 12,288 scale bytes. The bias stays
+FP32. Each forward reconstructs the 9 MiB matrix temporarily. A smaller
+stored model can therefore spend more time moving and converting data.
+
+### Phase 3B worked example
+INT4 gives each code four bits. For the group [-1, 0.5, 1], the scale is
+1/7. Rounding and clipping to [-7, 7] gives [-7, 4, 7]. Two's complement
+represents -7 as 1001 and 4 as 0100. Put the first code in the low nibble,
+giving 01001001 (0x49). The last code occupies 0x07. Discard the unused
+high nibble and reconstruct [-1, 4/7, 1]. Code -8 is valid for the generic
+packer but reserved in the symmetric quantized format.
+
+Each row is padded with zeros to a multiple of the group size before packing.
+Groups never cross rows. A full 32-weight group uses 16 code bytes and four
+scale bytes, or five bits per original weight including the scale. Embeddings,
+normalization and biases remain FP32. Each projection unpacks and rescales
+its weights before the FP32 matrix multiplication.
+
 ## 4 — GPU profiling
 GPU parallelism, VRAM vs bandwidth, CPU dispatch, kernels, vectorization, synchronization and numerical precision. Prefill matrix-matrix behavior vs decode matrix-vector behavior often differ.
 Exercise: profile before optimizing. Identify the operator consuming most time, write one small kernel only if justified, compare with the library operator and evaluate end-to-end difference.
+
+### Phase 4 CPU finding
+GPT-2 Small has four quantized projections per block and twelve blocks.
+One new token therefore triggers 48 matrix reconstructions. For the MLP
+expansion, even a single [1,1,768] input requires a [3072,768] matrix.
+Expanding the weights once isolates this repeated work while keeping
+rounding error fixed. It also leaves a full FP32 matrix in memory.
+A fused kernel could unpack each group as it is consumed, avoiding the
+temporary full matrix. Its benefit on a GPU remains unmeasured.
+
+### Device selection
+CPU and CUDA use the same GPT-2 tensor shapes. The model, token IDs, position
+IDs, mask and per-layer key/value tensors must share the same device.
+For a five-token prompt the first output comes from [1,5,50257] logits.
+With caching, the next input has shape [1,1] and stays on the model device.
+Only the selected scalar ID is read into Python for EOS and the result list.
+CUDA work can be queued asynchronously. Synchronize at timing boundaries
+so measurements include completed work. Simulated selection checks exercise
+the policy, while actual numerical parity requires a CUDA machine.
 
 ## 5 — Engineering and reproducibility
 A good inference project reports failed experiments as well as wins. Explain metric definitions, controlled variables, hardware and limitations. Compare to reproducible baselines. Avoid claims of new architecture or training when none done.

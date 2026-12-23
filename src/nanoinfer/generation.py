@@ -1,10 +1,11 @@
-"""Timing records and uncached greedy decoding for a single CPU sequence."""
+"""Timing records and greedy decoding for a single sequence."""
 
 from dataclasses import dataclass
 from time import perf_counter
 
 import torch
 
+from nanoinfer.cache.kv import KVCache
 from nanoinfer.models.gpt2 import GPT2
 
 
@@ -30,9 +31,9 @@ class GenerationResult:
 
 @torch.inference_mode()
 def greedy(
-    model: GPT2, prompt: list[int], count: int, eos: int | None
+    model: GPT2, prompt: list[int], count: int, eos: int | None, *, use_kv_cache: bool = False
 ) -> tuple[list[int], GenerationStats]:
-    """Recompute the whole prefix each step. Time only the model and selection loop."""
+    """Prefill once, then pass either the new token or the whole prefix each step."""
     config = model.config
     if type(count) is not int or count < 0:
         raise ValueError("max_new_tokens must be a nonnegative integer")
@@ -43,22 +44,31 @@ def greedy(
     if count == 0:
         return [], GenerationStats(len(prompt), 0, None, None, 0, 0, None)
 
-    ids = torch.tensor([prompt], device="cpu", dtype=torch.long)
+    device = model.wte.weight.device
+    ids = torch.tensor([prompt], device=device, dtype=torch.long)
     output = []
+    cache = KVCache() if use_kv_cache else None
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
     start = perf_counter()
     for step in range(count):
-        logits = model(ids)
+        logits = model(ids, cache=cache)
         if step == 0:
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
             prefill_end = perf_counter()
-        token = logits[0, -1].argmax().item()
+        new_id = logits[:, -1].argmax(dim=-1, keepdim=True)
+        token = new_id.item()
         output.append(token)
         if step == 0:
             first = perf_counter()
         del logits  # Release the full [1,T,V] allocation before the next pass.
         if token == eos or step + 1 == count:
             break
-        ids = torch.cat((ids, ids.new_tensor([[token]])), dim=1)
+        ids = new_id if cache is not None else torch.cat((ids, new_id), dim=1)
 
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
     end = perf_counter()
     decode = end - first if len(output) > 1 else 0.0
     stats = GenerationStats(

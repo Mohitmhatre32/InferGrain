@@ -70,17 +70,16 @@ def test_reject_before_compute(engine, ids, count, monkeypatch):
 @pytest.mark.parametrize(
     "options",
     [
-        {"device": "cuda"},
+        {"device": "unknown"},
         {"dtype": "float16"},
-        {"use_kv_cache": True},
         {"local_files_only": False},
     ],
 )
 def test_unsupported_modes(tmp_path, options):
     with pytest.raises(ValueError):
-        InferenceEngine.from_pretrained(tmp_path, **options)
+        InferenceEngine.from_pretrained(tmp_path, **({"device": "cpu"} | options))
 
 
 def test_missing_local_weights(tmp_path):
     with pytest.raises(FileNotFoundError, match="model.safetensors"):
-        InferenceEngine.from_pretrained(tmp_path)
+        InferenceEngine.from_pretrained(tmp_path, device="cpu")

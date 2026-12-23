@@ -1,13 +1,16 @@
 # Project progress
-State — GPT-2 Small CPU FP32 uncached generation verified. Stopped before Phase 2A.
+State — Phase 4B device selection implemented. Linux and CUDA validation pending.
+Phase 4 GPU kernel gate remains BLOCKED. Stopped before Phase 5.
 - [x] Phase 0 — user environment preflight
 - [x] Phase 1A — tiny independent model and reference parity
 - [x] Phase 1B — pretrained loading and generation
-- [ ] Phase 2A — KV cache
-- [ ] Phase 2B — reproducible benchmark suite
-- [ ] Phase 3A — INT8
-- [ ] Phase 3B — INT4 (experimental)
-- [ ] Phase 4 — optional GPU profiling and kernel
+- [x] Phase 2A — KV cache
+- [x] Phase 2B — reproducible benchmark suite
+- [x] Phase 3A — INT8
+- [x] Phase 3B — INT4 (experimental)
+- [ ] Phase 4 — BLOCKED, no CUDA device or runtime available
+- [x] Phase 4B — automatic FP32 device selection and CPU fallback
+- [ ] Windows/Linux workflow execution and CUDA hardware parity
 - [ ] Phase 5 — packaging
 
 ## Recorded evidence
@@ -105,3 +108,288 @@ Parity measures implementation agreement only. The separate README example
 with EOS enabled produced 16 new tokens for `Artificial intelligence is`:
 ` a new field of research that has been in the works for a while now.`
 No performance comparison or caching attempted. No Phase 1B blockers.
+
+### 2026-12-22 — Phase 2A
+Rechecked Phase 1B (42 offline and 3 integration passes). Added cache/kv.py,
+updated models/gpt2.py, engine.py and generation.py for request-local K/V
+concatenation, absolute positions and offset causal masks. Added test_cache.py,
+updated generation, loader and pretrained tests, both READMEs and docs/LEARNING.md.
+Default remains uncached. No new downloads or installations.
+
+```powershell
+$python = ".\.cache\phase1\Scripts\python.exe"
+$env:HF_HUB_OFFLINE = "1"
+& $python scripts/preflight.py
+& $python -m pytest -q -s
+& $python -m pytest -q -s -m integration -x
+& $python -m ruff check .
+& $python benchmarks/phase2a.py
+```
+
+49 offline tests passed, 3 integration tests passed separately, Ruff passed.
+The former rejection of caching was replaced by positive loader and decoding checks.
+Chunked and single-token tests check cache shape, reset, rejection of overflow,
+isolation and causal visibility. Cached README example matched Phase 1B output.
+Cached vs recomputed final-position logits across eight predictions per prompt
+passed unchanged FP32 tolerances (absolute plus relative, both 1e-4).
+
+| Prompt | Max absolute error | Mean absolute error | Greedy IDs matching baseline and HF |
+|---|---:|---:|---:|
+| The capital of France is | 0.000106812 | 0.0000184113 | 8/8 |
+| 2 + 2 = | 0.000167847 | 0.0000315038 | 8/8 |
+| Hello, world!\nHow are you? | 0.000152588 | 0.0000168063 | 8/8 |
+
+Fixed CPU comparison on Windows 11, Intel i5-12450H, 4 Torch threads, Python
+3.12.10, torch 2.14.0+cpu, transformers 5.27.1. Same Phase 1B GPT-2 Small
+revision, NanoInfer eager FP32, batch 1, prompt IDs 0 through length minus one,
+seed 42, EOS stopping off, 16 outputs (15 decode steps). Both modes returned
+identical IDs on every trial. Alternating order, 2 warmups and 5 measured
+trials per configuration. perf_counter excludes loading and tokenization.
+
+| Prompt | Cache | Median TTFT ms | Median decode tok/s | Median total ms | p95 total ms |
+|---:|---|---:|---:|---:|---:|
+| 16 | off | 45.90 | 20.00 | 796.00 | 978.52 |
+| 16 | on | 41.43 | 49.23 | 351.79 | 377.01 |
+| 128 | off | 297.65 | 3.35 | 4751.03 | 6343.50 |
+| 128 | on | 283.21 | 35.46 | 706.23 | 929.46 |
+
+Raw JSON and summary CSV are local under `benchmarks/results/phase2a-20261222T164927Z.*`.
+Nearest-rank p95 is the maximum of five observations. Cached p95 TTFT for
+128 tokens was higher (359.47 vs 330.61 ms). These small samples do not
+establish a first-token speedup. Process memory was not measured.
+
+### 2026-12-23 — Phase 2B
+The existing benchmarks/run.py and compare.py had produced 44 complete cases
+on Dec 22 before the run stopped with status running. Preserved the original
+files. Ran the missing 256/64 workload and a separate 16/16 repeat on Dec 23.
+Added benchmarks/combine.py and tests/test_combine.py. Verified raw trials,
+CSV summaries, matching metadata, quality checks and IDs across all four modes.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+$env:HF_HUB_OFFLINE = "1"
+& $py scripts/preflight.py
+& $py -m pytest -q
+& $py -m pytest -q -m integration
+& $py -m ruff check .
+& $py -m benchmarks.run --prompts 256 --outputs 64
+& $py -m benchmarks.run --prompts 16 --outputs 16
+& $py -m benchmarks.combine benchmarks/results/phase2b-20261222T165508059137Z.json benchmarks/results/phase2b-20261223T122512350436Z.json
+```
+
+64 offline tests and 3 integration cases passed. Ruff passed. The reference
+loop uses the older past_key_values alias, which produced three deprecation
+warnings in pytest. Retained the measured code for consistency across sessions.
+For a fresh full run use `& $py -m benchmarks.run`.
+
+Combined local files under `benchmarks/results/matrix-20261223T123750708651Z`
+(.json and .csv) cover 48 cases and 240 timed trials. Source sessions are
+identified per row. Windows 11, i5-12450H, 4 threads, Python 3.12.10,
+Torch 2.14.0+cpu, Transformers 5.27.1, GPT-2 Small revision
+607a30d783dfa663caf39e06633721c8d4cfcd7e, FP32 eager, batch 1, seed 42.
+Explicit greedy loops, fixed IDs, EOS disabled. Two warmups then five repeats.
+For 256 prompt tokens and 64 outputs, decode counts 63 predictions.
+
+| Engine | Cache | Median TTFT ms | Median decode tok/s | Median total ms | p95 total ms |
+|---|---|---:|---:|---:|---:|
+| HF | off | 619.91 | 1.58 | 40550.63 | 58086.03 |
+| NanoInfer | off | 506.44 | 1.63 | 39253.99 | 42189.47 |
+| HF | on | 546.25 | 31.25 | 2602.52 | 5957.60 |
+| NanoInfer | on | 555.66 | 34.35 | 2389.58 | 2787.23 |
+
+NanoInfer had slower cached TTFT here. Its uncached 128/64 median total
+also exceeded HF (21921 vs 21719 ms). Nearest-rank p95 is the maximum of five.
+The separate 16/16 repeat (phase2b-20261223T123646187505Z) gave 39.42 cached
+NanoInfer decode tok/s versus 16.6 previously. Do not pool sessions or infer
+stable rankings. Process RSS includes both models and is not peak memory.
+Load durations are separate in the JSON. No profiling evidence for preallocation.
+
+Three evaluation windows (28, 27, 26 tokens) gave 78 next-token targets.
+PPL was 35.640858 uncached and 35.640876 cached for both models. Against
+uncached HF, uncached errors were zero. Both cached paths had maximum absolute
+error 0.000152588 and mean 0.00000998743, within the combined FP32 tolerance.
+All 24 natural-prompt predictions agreed. See benchmarks/README.md for scope.
+
+### 2026-12-23 — Phase 3A
+Verified all 48 Phase 2B configurations and reran the original 64 offline tests.
+Added src/nanoinfer/quantization/int8.py, tests/test_quantization.py and
+benchmarks/phase3a.py. Updated both READMEs and docs/LEARNING.md.
+The opt-in conversion deep-copies GPT-2, replacing 48 projections. Embeddings,
+tied output head, biases and LayerNorm stay FP32. No source checkpoint changes.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+$env:HF_HUB_OFFLINE = "1"
+& $py scripts/preflight.py
+& $py -m pytest -q tests/test_quantization.py
+& $py -m benchmarks.phase3a
+& $py -m pytest -q
+& $py -m pytest -q -m integration
+& $py -m ruff check .
+```
+
+Eight targeted offline checks passed. Full suite passed 72 offline tests
+(three pre-existing HF warnings), four integration tests and Ruff.
+Local JSON, CSV and safetensors share the base name
+`benchmarks/results/phase3a-20261223T124332149444Z`. Recomputed timing summaries,
+verified saved tensors against fresh conversion and checked the revision and
+48-layer metadata. Reloaded the state and ran the README example.
+
+Same GPT-2 Small revision and software as Phase 2B. Intel i5-12450H,
+Windows 11, four threads, PyTorch 2.14.0+cpu, FP32 compute, batch 1,
+cache on, 16 prompt IDs and 16 fixed outputs. Identical timed IDs.
+Separate processes, FP32 first, two warmups, five trials per mode.
+
+| Metric | FP32 | INT8 weights |
+|---|---:|---:|
+| Persistent tensor bytes | 497759232 | 243287040 |
+| Serialized bytes including file metadata | 548105171 | 243309216 |
+| Median post-trial RSS bytes | 913031168 | 664231936 |
+| Median TTFT ms | 151.96 | 290.72 |
+| Median decode tokens/s | 13.44 | 5.08 |
+| Median total ms | 1311.66 | 3236.56 |
+| p95 total ms (five-sample maximum) | 1455.27 | 3355.50 |
+| Perplexity on 78 targets | 35.64086 | 35.58876 |
+
+INT8 uses 84934656 code bytes and 331776 scale bytes. The largest temporary
+weight is 9437184 bytes. Conversion took 1648.60 ms outside inference timing.
+RSS is a process snapshot, not peak memory. This implementation was slower
+and the fixed run order limits generalization. The small PPL change does
+not establish better quality. Across 81 logit rows, mean absolute error was
+0.42014 and maximum 1.87987. Top-1 agreed on 79 rows. The two changes had
+FP32 margins of 0.0182 and 0.0516. Two of three eight-token continuations
+matched exactly. For “How can a small boat” at prediction four, the common
+prefix gave “boat” a 0.0397 logit lead over “vessel” in FP32. INT8 reversed
+the ranking by 0.0296. No fused compute or INT4 work performed.
+
+### 2026-12-23 — Phase 3B
+Rechecked the nine Phase 3A quantization tests including local GPT-2. Added
+src/nanoinfer/quantization/int4.py and tests/test_int4.py. Extended the shared
+benchmarks/phase3a.py runner and updated both READMEs and docs/LEARNING.md.
+The 48 block projections use groups of 32, FP32 scales, symmetric codes
+from -7 to 7, signed two's complement and low nibble first. Embeddings,
+tied head, normalization and biases stay FP32. Conversion uses a private copy.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+$env:HF_HUB_OFFLINE = "1"
+& $py scripts/preflight.py
+& $py -m pytest -q tests/test_quantization.py -m 'not cuda'
+& $py -m pytest -q tests/test_int4.py
+& $py -m benchmarks.phase3a --int4
+& $py -m ruff check .
+& $py -m pytest -q
+& $py -m pytest -q -m integration
+```
+
+80 offline tests and 5 pretrained integration tests passed. Ruff passed.
+Three existing HF reference deprecation warnings remain. Checked signed codes,
+padding, malformed data, deterministic reconstruction, cache parity and reload.
+Local files share the base benchmarks/results/phase3b-20261223T125426036718Z
+with extensions .json, .csv, .safetensors (INT8) and .int4.safetensors.
+Verified CSV summaries against raw trials and reloaded the real INT4 snapshot.
+All 84,934,656 converted weights were within half a group scale plus 1e-6.
+Weight mean absolute error was 0.010364 and maximum 1.21162.
+
+GPT-2 Small revision 607a30d783dfa663caf39e06633721c8d4cfcd7e, Windows 11,
+i5-12450H, Python 3.12.10, Torch 2.14.0+cpu, Transformers 5.27.1. Four threads,
+FP32 compute, cached batch 1, prompt IDs 0 through 15, 16 outputs, EOS disabled.
+Sequential fresh processes in table order, two warmups and five measured trials
+each. Times exclude loading and conversion. P95 is the maximum of five.
+
+| Metric | FP32 | INT8 | INT4 |
+|---|---:|---:|---:|
+| Persistent tensor bytes | 497759232 | 243287040 | 211104768 |
+| Serialized bytes | 548105171 | 243309216 | 211128600 |
+| Median post-trial RSS bytes | 914812928 | 687222784 | 755359744 |
+| Median TTFT ms | 44.57 | 102.15 | 111.67 |
+| Median decode tokens/s | 44.95 | 16.84 | 11.19 |
+| Median total ms | 378.46 | 992.05 | 1464.37 |
+| p95 total ms | 387.25 | 1350.43 | 1550.77 |
+| PPL on 78 targets | 35.64086 | 35.58876 | 42.38866 |
+| Matching top predictions / 81 | 81 | 79 | 64 |
+| Mean / max logit error vs FP32 | 0 / 0 | 0.420 / 1.880 | 4.528 / 17.297 |
+
+INT4 uses 42,467,328 packed bytes and 10,616,832 scale bytes. Unpacking adds
+intermediates alongside a temporary FP32 matrix up to 9 MiB. RSS is sampled
+after inference, not at peak. Smaller storage did not deliver faster generation
+or lower RSS than INT8. Fixed order and CPU variation limit timing conclusions.
+All modes generated the same count, but INT4 diverged from the other two on
+the first synthetic prediction. One of three eight-token natural continuations
+matched FP32 exactly. On the two changed prompts, FP32 leads of 0.0397
+and 0.0466 reversed to INT4 deficits of 0.6478 and 0.1087 at the first
+different prediction. The small evaluation set cannot establish general quality.
+No GPU work, new downloads or publication.
+
+### 2026-12-23 — Phase 4 hardware check and CPU alternative
+Windows 11 build 26300 reports Intel UHD Graphics driver 32.0.101.7076.
+Torch 2.14.0+cpu reported zero CUDA devices, no CUDA build, XPU unavailable
+and CPU-only profiler activities. No nvidia-smi, nvcc or Triton detected.
+GPU parity, CUDA timing and custom GPU kernel work remain blocked. No installs,
+driver changes or production inference changes. Added benchmarks/profile_cpu.py,
+tests/test_profile_cpu.py and documentation.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+$env:HF_HUB_OFFLINE = "1"
+& $py scripts/preflight.py
+& $py -m benchmarks.profile_cpu
+& $py -m pytest -q
+& $py -m pytest -q -m integration
+& $py -m pytest -q tests/test_profile_cpu.py
+& $py -m ruff check .
+```
+
+81 offline tests passed with three existing HF deprecation warnings, 5 integration
+tests passed, targeted profiler test passed after adding trace-count assertions,
+and Ruff passed. JSON and CSV under benchmarks/results/cpu-profile-20261223T125953578636Z.
+
+GPT-2 Small, same Phase 3B revision, Intel i5-12450H, four threads, Python 3.12.10,
+Torch 2.14.0+cpu, Transformers 5.27.1. Both variants use the same group-32
+INT4 reconstruction values and FP32 arithmetic. Batch 1, cache enabled,
+prompt IDs 0 through 15, 16 outputs with EOS disabled. Two warmups and five
+trials in alternating order. Each layer sample averages ten calls.
+
+| Strategy | Tensor MB | Median MLP expansion ms | Median TTFT ms | Median decode tok/s | Median total ms | p95 total ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Unpack on every call | 211.10 | 1.808 | 109.35 | 11.64 | 1403.08 | 1481.45 |
+| Expand once to FP32 | 497.76 | 0.178 | 50.96 | 47.96 | 361.32 | 367.02 |
+
+Layer output and prompt logits matched exactly (max and mean error zero).
+All 16 generated IDs agreed. One separately instrumented cached forward
+spent 85.91 of 119.25 ms in 48 reconstruction calls (72.0%). Instrumentation
+adds overhead. P95 is the maximum of five. RSS includes both variants.
+One-time expansion removes the persistent storage saving and retains INT4
+rounding error. It remains a diagnostic control only.
+
+Candidate for a future compatible GPU: fuse signed nibble unpacking, group
+scaling and single-token matrix-vector multiplication. First profile the GPU
+to confirm the bottleneck. Check tails, odd widths and bias against the eager
+fallback, then measure synchronized layer and generation times before adoption.
+
+### 2026-12-23 — Phase 4B device selection
+Added src/nanoinfer/device.py and tests/test_device.py. Updated the local
+engine loader, generation loop and GPT-2 validation for CPU and CUDA FP32.
+The loader defaults to auto. CUDA runtime failures during selection or transfer
+warn and fall back in auto mode only. Explicit requests are strict. CPU tests,
+benchmarks and quantization examples pin CPU. Updated README, ROADMAP and
+LEARNING. Added a manual Ubuntu/Windows workflow for the default offline suite.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+$env:HF_HUB_OFFLINE = "1"
+& $py scripts/preflight.py
+& $py -m ruff check .
+& $py -m pytest -q
+& $py -m pytest -q -m "integration and not cuda"
+& $py -m pytest -q -rs -m cuda
+```
+
+Windows 11, Python 3.12.10, Torch 2.14.0 CPU, Transformers 5.27.1.
+92 offline and 5 pretrained CPU tests passed. Ruff passed. Three existing HF
+benchmark deprecation warnings remain. Both CUDA tests skipped with hardware
+and build prerequisites. Auto selected CPU for local GPT-2 and reproduced
+the Phase 1B example's 16 IDs. Simulated CUDA selection and failure checks
+passed. No CUDA timing or parity claim. WSL listed only docker-desktop and
+the Docker Linux engine was offline. Parsed the workflow YAML locally and
+confirmed both OS entries. No hosted workflow, Linux run, installs or pushes.

@@ -5,6 +5,7 @@ import math
 import torch
 from torch import Tensor, nn
 
+from nanoinfer.cache.kv import KVCache, LayerKV
 from nanoinfer.config import GPT2Config
 
 
@@ -27,18 +28,22 @@ class CausalAttention(nn.Module):
         batch, length, _ = x.shape
         return x.reshape(batch, length, self.heads, self.head_dim).transpose(1, 2)
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: Tensor, past: LayerKV | None) -> tuple[Tensor, LayerKV]:
         q, k, v = self.c_attn(x).chunk(3, dim=-1)
         query, key, value = map(self._split_heads, (q, k, v))
+        if past is not None:
+            key = torch.cat((past[0], key), dim=2)
+            value = torch.cat((past[1], value), dim=2)
         scores = (query @ key.transpose(-2, -1)) / math.sqrt(self.head_dim)
 
         # Rows are queries. A later key (column) must receive zero probability.
-        positions = torch.arange(x.size(1), device=x.device)
-        future = positions[None, :] > positions[:, None]
+        positions = torch.arange(key.size(2), device=x.device)
+        query_positions = positions[-query.size(2) :]
+        future = positions[None, :] > query_positions[:, None]
         probabilities = scores.masked_fill(future, -torch.inf).softmax(dim=-1)
         context = probabilities @ value
         merged = context.transpose(1, 2).reshape_as(x)
-        return self.c_proj(merged)
+        return self.c_proj(merged), (key, value)
 
 
 class MLP(nn.Module):
@@ -63,9 +68,10 @@ class Block(nn.Module):
         self.ln_2 = nn.LayerNorm(config.width, eps=1e-5)
         self.mlp = MLP(config.width)
 
-    def forward(self, x: Tensor) -> Tensor:
-        x = x + self.attn(self.ln_1(x))
-        return x + self.mlp(self.ln_2(x))
+    def forward(self, x: Tensor, past: LayerKV | None) -> tuple[Tensor, LayerKV]:
+        attention, present = self.attn(self.ln_1(x), past)
+        x = x + attention
+        return x + self.mlp(self.ln_2(x)), present
 
 
 class GPT2(nn.Module):
@@ -84,25 +90,46 @@ class GPT2(nn.Module):
         self.lm_head.weight = self.wte.weight
         self.eval()
 
-    def _validate(self, ids: Tensor) -> None:
+    def _validate(self, ids: Tensor, offset: int) -> None:
         if ids.ndim != 2 or ids.size(0) != 1:
             raise ValueError("expected token IDs with shape [1, T]")
-        if not 1 <= ids.size(1) <= self.config.positions:
+        if not 1 <= ids.size(1) <= self.config.positions - offset:
             raise ValueError(f"sequence length must be in [1, {self.config.positions}]")
-        if ids.dtype != torch.int64 or ids.device.type != "cpu":
-            raise ValueError("expected int64 token IDs on CPU")
-        if any(p.dtype != torch.float32 or p.device.type != "cpu" for p in self.parameters()):
-            raise ValueError("expected float32 parameters on CPU")
+        device = self.wte.weight.device
+        if device.type not in ("cpu", "cuda") or ids.dtype != torch.int64 or ids.device != device:
+            raise ValueError(f"expected int64 token IDs on the model device ({device})")
+        if any(p.dtype != torch.float32 or p.device != device for p in self.parameters()):
+            raise ValueError(f"expected float32 parameters on {device}")
+        if any(b.device != device for b in self.buffers()):
+            raise ValueError(f"expected all buffers on {device}")
         if ids.min() < 0 or ids.max() >= self.config.vocab_size:
             raise ValueError(f"token IDs must be in [0, {self.config.vocab_size - 1}]")
 
     @torch.inference_mode()
+    @torch.autocast("cuda", enabled=False)
     @torch.autocast("cpu", enabled=False)
-    def forward(self, ids: Tensor) -> Tensor:
-        """Return [1, T, vocab_size] scores before vocabulary softmax."""
-        self._validate(ids)
-        positions = torch.arange(ids.size(1), device=ids.device).unsqueeze(0)
+    def forward(self, ids: Tensor, *, cache: KVCache | None = None) -> Tensor:
+        """Score only the supplied tokens and optionally extend their prefix cache."""
+        offset = cache.length if cache is not None else 0
+        self._validate(ids, offset)
+        past = cache.layers if cache is not None else ()
+        if past:
+            shape = (1, self.config.heads, offset, self.config.width // self.config.heads)
+            if len(past) != len(self.h) or any(
+                t.shape != shape or t.dtype != torch.float32 or t.device != ids.device
+                for pair in past
+                for t in pair
+            ):
+                raise ValueError("inconsistent KV cache layers, lengths, dtype or device")
+        positions = torch.arange(offset, offset + ids.size(1), device=ids.device).unsqueeze(0)
         x = self.wte(ids) + self.wpe(positions)
-        for block in self.h:
-            x = block(x)
-        return self.lm_head(self.ln_f(x))
+        updated = []
+        for i, block in enumerate(self.h):
+            x, (key, value) = block(x, past[i] if past else None)
+            if cache is not None:
+                # During prefill the views would otherwise retain the entire QKV allocation.
+                updated.append((key, value) if past else (key.clone(), value.clone()))
+        logits = self.lm_head(self.ln_f(x))
+        if cache is not None:
+            cache.layers = tuple(updated)
+        return logits

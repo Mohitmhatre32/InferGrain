@@ -40,11 +40,14 @@ def local_model(tmp_path):
 
 @torch.inference_mode()
 def test_local_directory(tmp_path, local_model):
-    engine = InferenceEngine.from_pretrained(tmp_path)
+    engine = InferenceEngine.from_pretrained(tmp_path, device="cpu")
     ids = torch.tensor([[0, 1]])
     torch.testing.assert_close(engine.model(ids), local_model(ids, use_cache=False).logits)
     result = engine.generate("hello world", 3, stop_on_eos=False)
     assert result.token_ids == engine.generate_ids([0, 1], 3, stop_on_eos=False).token_ids
+    cached = InferenceEngine.from_pretrained(tmp_path, device="cpu", use_kv_cache=True)
+    assert cached.use_kv_cache
+    assert cached.generate("hello world", 3, stop_on_eos=False).token_ids == result.token_ids
     assert result.text == engine.tokenizer.decode(result.token_ids, skip_special_tokens=True)
     with pytest.raises(ValueError, match="nonempty"):
         engine.generate("", 1)
@@ -52,7 +55,7 @@ def test_local_directory(tmp_path, local_model):
 
 @pytest.mark.parametrize("problem", ["missing", "unexpected", "shape", "tied", "float32"])
 def test_bad_weights(tmp_path, local_model, problem):
-    model = InferenceEngine.from_pretrained(tmp_path).model
+    model = InferenceEngine.from_pretrained(tmp_path, device="cpu").model
     state = local_model.state_dict()
     key = "transformer.h.0.attn.c_attn.weight"
     if problem == "missing":
@@ -73,4 +76,4 @@ def test_incompatible_config(tmp_path, local_model):
     local_model.config.activation_function = "relu"
     local_model.config.save_pretrained(tmp_path)
     with pytest.raises(ValueError, match="activation_function"):
-        InferenceEngine.from_pretrained(tmp_path)
+        InferenceEngine.from_pretrained(tmp_path, device="cpu")

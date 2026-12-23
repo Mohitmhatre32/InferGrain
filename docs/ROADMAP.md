@@ -25,5 +25,13 @@ Implement group padding, nibble pack/unpack, metadata, dequant, invalid format c
 ## 4 — GPU and selected kernel optimization (optional)
 Confirm available compatible hardware/runtime. Implement device/dtype support, run reference tests, benchmark CUDA eager separately. Profile one bottleneck. Write standalone Triton or CUDA kernel with fallback, unit tests and measured latency, then integrate only if it helps and correctness is maintained. If unsupported mark BLOCKED and propose CPU profiling alternative. Gate: reference parity in supported dtype and separate microbenchmark plus end-to-end results. Stop.
 
+### 4B — Device selection before packaging
+Default local FP32 loading to automatic CUDA preference with CPU fallback.
+Preserve explicit CPU and CUDA requests. Check matching model, token and KV
+devices, tied weights and synchronized GPU timing boundaries. Keep CPU tests
+and benchmarks explicit. Hardware-specific validation remains open until the
+Windows and Linux checks and real CUDA parity checks run on suitable machines.
+Device selection alone does not satisfy the Phase 4 kernel gate.
+
 ## 5 — Developer packaging
 CLI for generate and bench; docs with clean environment reproduction, tests, results and limitations; build wheel/sdist for local installation, review model/license redistribution and package name. Optional FastAPI endpoint only if requested after core. Gate: clean install smoke test and all feasible tests pass. Do not publish remotely without explicit user authorization.
