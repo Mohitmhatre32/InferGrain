@@ -88,7 +88,7 @@ TestPyPI** on `main` with the upload box unchecked. Review the build log
 and the `infergrain-distributions` artifact. Every run builds fresh archives
 from the selected commit. Their hashes can differ from the local Colab
 candidate. A checked upload box authorizes that run to publish its own
-tested build to TestPyPI. There is no production publishing job.
+tested build to TestPyPI. Production uses a separate workflow.
 
 ### TestPyPI 0.0.1 published files
 
@@ -111,6 +111,24 @@ python -m pip install --index-url https://test.pypi.org/simple/ --only-binary=:a
 python -m pip check
 infergrain --version
 ```
+
+## Production PyPI
+
+Match the pending GitHub publisher on [PyPI](https://pypi.org/manage/account/publishing/)
+to project `infergrain`, owner `Mohitmhatre32`, repository `InferGrain`,
+filename `publish-pypi.yml` and environment `pypi`. Create that environment
+in GitHub repository settings and limit deployments to the `main` branch.
+
+After pushing the workflow, manually run **Verify and publish to PyPI**
+on `main` with the checkbox clear. Check that `verify` succeeds with the
+two TestPyPI digests above and `publish` is skipped. This dry run does
+not test the private publisher configuration. The workflow downloads
+the reviewed 0.0.1 files unchanged. A different version needs its own
+validation and updated version and digest references.
+
+Only after release approval, start a new run with the production checkbox
+selected. Verify the resulting PyPI file digests against the TestPyPI
+table and test installation in a fresh environment.
 
 ## Dependency and model review
 

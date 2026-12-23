@@ -22,6 +22,16 @@ retain the names used when the experiments ran. For current commands see
 - [x] TestPyPI 0.0.1 publication and installed wheel verification
 
 ## Recorded evidence
+### Production workflow preparation
+
+Added the [manual production workflow](.github/workflows/publish-pypi.yml)
+for the reviewed TestPyPI 0.0.1 files. The upload input defaults to false.
+Checked the live TestPyPI metadata against the two pinned digests. Parsed
+the workflow locally and ran its verification step using cached TestPyPI
+responses. It accepted both reviewed files and rejected simulated yanked,
+corrupt and missing files. GitHub execution and production authentication
+remain unverified. See the [dry run instructions](docs/RELEASE.md#production-pypi).
+
 ### 2026-12-23 — TestPyPI 0.0.1
 
 Downloaded the wheel and source archive via the TestPyPI JSON API. Both

@@ -1,0 +1,67 @@
+name: Verify and publish to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish InferGrain 0.0.1 to production PyPI
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: infergrain-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the reviewed TestPyPI files and verify SHA-256
+        shell: python
+        run: |
+          import hashlib
+          import json
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          expected = {
+              "infergrain-0.0.1-py3-none-any.whl": "d95e9bfe83406850d8c39d73cac50acca05ec67b5c91a18ab71249b4da1e39b8",
+              "infergrain-0.0.1.tar.gz": "79ecb94dbac963515182cb0c8d3c5123d9b65f1c29818d0cad5a1f42217f8e3e",
+          }
+          with urlopen("https://test.pypi.org/pypi/infergrain/0.0.1/json", timeout=30) as response:
+              files = {item["filename"]: item for item in json.load(response)["urls"]}
+          dist = Path("dist")
+          dist.mkdir()
+          for name, digest in expected.items():
+              item = files[name]
+              if item["yanked"] or not item["url"].startswith("https://test-files.pythonhosted.org/"):
+                  raise ValueError(f"Unexpected or withdrawn distribution: {name}")
+              with urlopen(item["url"], timeout=30) as response:
+                  data = response.read()
+              if hashlib.sha256(data).hexdigest() != digest or item["digests"]["sha256"] != digest:
+                  raise ValueError(f"SHA-256 mismatch: {name}")
+              (dist / name).write_bytes(data)
+              print(digest, name)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-infergrain
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-infergrain
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
