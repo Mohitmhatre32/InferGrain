@@ -52,7 +52,8 @@ for available diagnostics. Regenerate after rebuilding the wheel.
 ## Naming and distribution
 
 The distribution, Python module and console command all use `infergrain`
-at version 0.0.1. The [PyPI project lookup](https://pypi.org/pypi/infergrain/json)
+at version 0.0.1. The [PyPI](https://pypi.org/pypi/infergrain/json) and
+[TestPyPI](https://test.pypi.org/pypi/infergrain/json) project lookups
 returned HTTP 404 on 2026-12-23. This does not reserve the name or establish
 trademark clearance. Recheck before publishing.
 
@@ -62,11 +63,32 @@ The INT4 loader accepts the original snapshot metadata key, and the CPU
 report combiner recognizes earlier NanoInfer benchmark labels.
 
 The owner selected [MIT](../LICENSE) for InferGrain. Check that both
-archives contain the license and that their metadata lists MIT. Keep the
-artifacts local until the GPU check and attribution review are complete.
-Use only the two reviewed files under `dist/infergrain-0.0.1/`. Older
-builds in `dist/` may share the same version. Publication to either
+archives contain the license and that their metadata lists MIT. The
+[Colab run](../PROGRESS.md) verified the wheel below. Preserve the tested
+files and finish the attribution review before uploading.
+For local artifact checks use only the two reviewed files under
+`dist/infergrain-0.0.1/`. Older builds in `dist/` may share the same version. Publication to either
 TestPyPI or PyPI requires separate approval.
+
+| Local candidate | SHA-256 |
+|---|---|
+| `infergrain-0.0.1-py3-none-any.whl` | `c4cbba51b7505762ad00c801345bc478df0e64d8f89f5a3b293cd9b579ac7645` |
+| `infergrain-0.0.1.tar.gz` | `7ed47f02d8c742ea98f4ce0b7773e8de6fcf1b5d7a5e039bdbe3ba88676400ea` |
+
+## TestPyPI rehearsal
+
+Create the GitHub environment `testpypi` in the repository settings and
+restrict its deployment branches to `main`. On the [TestPyPI pending publisher
+form](https://test.pypi.org/manage/account/publishing/), select GitHub and
+enter project `infergrain`, owner `Mohitmhatre32`, repository `InferGrain`,
+workflow filename `publish-testpypi.yml` and environment `testpypi`.
+
+Once the workflow is on the default branch, run **Verify and publish to
+TestPyPI** on `main` with the upload box unchecked. Review the build log
+and the `infergrain-distributions` artifact. Every run builds fresh archives
+from the selected commit. Their hashes can differ from the local Colab
+candidate. A checked upload box authorizes that run to publish its own
+tested build to TestPyPI. There is no production publishing job.
 
 ## Dependency and model review
 

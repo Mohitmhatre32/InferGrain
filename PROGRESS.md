@@ -1,5 +1,5 @@
 # Project progress
-State — Phase 5 local packaging complete on Windows CPU. No public release.
+State — InferGrain 0.0.1 wheel verified on Windows CPU and Colab Linux CPU/CUDA. No public release.
 
 The current package, import and command are `infergrain`. Earlier entries
 retain the names used when the experiments ran. For current commands see
@@ -18,8 +18,51 @@ retain the names used when the experiments ran. For current commands see
 - [x] Manual Windows/Linux GitHub workflow execution
 - [x] Phase 4D — extended GPU comparison with Hugging Face
 - [x] Phase 5 — local packaging
+- [x] Phase 5 — hosted wheel validation
 
 ## Recorded evidence
+### TestPyPI workflow preparation
+
+Added a manual TestPyPI workflow with publication disabled by default.
+Checked YAML structure, job permissions, artifact names and the endpoint.
+From outside the checkout, the installed Windows CPU candidate passed
+`python -I -m pytest -q -o pythonpath=. <absolute-tests-directory> --import-mode=importlib`
+with 103 passed, 7 deselected and three existing warnings. The hosted
+build, Twine checks and publishing have not run. See the
+[rehearsal instructions](docs/RELEASE.md#testpypi-rehearsal).
+
+### 2026-12-23 — InferGrain 0.0.1 wheel on Colab
+
+Reviewed the supplied wheel results.json and summary.csv. The wheel hash
+matches the MIT candidate below. The GPT-2 checkpoint hash matches the
+local copy. The notebook recorded `780c4aa (modified)`. Compared the
+wheel's Python modules with commit `6a7916a` and found matching source
+after normalizing line endings. The installed CLI selected cuda:0 with
+caching and generated the expected 16 IDs.
+
+Three prompts across CPU and GPU with caching off and on gave 12 passing
+logit comparisons at rtol=atol=1e-4. All eight generated IDs per prompt
+matched the CPU baseline. Largest reported absolute error was 0.00019836.
+The reports contain summary errors and pass flags, not raw logits.
+
+Linux, Python 3.13.18, Torch 2.14.1+cu130, Transformers 5.24.1, CUDA 13.0,
+driver 580.82.07, Tesla T4 and Intel Xeon 2 GHz with two Torch threads.
+GPT-2 Small FP32, batch one, IDs 0 through 15, 16 generated tokens, EOS
+stopping disabled. Two warmups and five measured trials per mode. Recomputed
+rates, medians and nearest-rank p95 from 20 samples and verified all four CSV
+rows. All modes generated identical IDs. Decode rate excludes the first token.
+
+| Device | KV cache | Median total ms | Median decode tokens/s | Peak allocated MiB |
+|---|---|---:|---:|---:|
+| CPU | Off | 2266.27 | 7.14 | — |
+| CPU | On | 848.54 | 21.46 | — |
+| T4 | Off | 174.95 | 92.17 | 490.61 |
+| T4 | On | 158.69 | 102.41 | 488.70 |
+
+GPU allocation includes resident tensors. Peak reserved memory was 534 MiB
+in both GPU modes. This short hosted test measures the installed Python API
+and excludes model loading. Only the generation CLI was exercised on CUDA.
+
 ### 2026-12-23 — MIT release candidate
 
 The owner selected MIT with copyright 2026 Mohitmhatre32. Updated the
@@ -40,7 +83,7 @@ Windows CPU, Python 3.12.10. `python -m ruff check .` passed and
 warnings. Reinstalled the candidate in the Phase 5 environment offline.
 Outside the checkout, pip check, version, 16-token generation and the
 five-trial CPU benchmark with JSON and CSV validation passed.
-Hosted wheel validation and publication remain pending.
+Hosted validation was completed subsequently. Publication remains pending.
 
 ### 2026-12-23 — CPU compatibility
 
