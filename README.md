@@ -5,6 +5,9 @@ one unpadded sequence. Hugging Face supplies configuration and tokenization.
 FP32 inference has run on Windows CPU and Linux CPU and CUDA (Tesla T4).
 The INT8 and packed INT4 weight experiments are CPU-only.
 
+InferGrain code is available under the [MIT license](https://github.com/Mohitmhatre32/InferGrain/blob/main/LICENSE). Model weights,
+tokenizer files and dependencies have their own licenses.
+
 ## Local installation
 
 Use Python 3.11+ in a fresh virtual environment. On Windows run
@@ -16,19 +19,19 @@ hardware, then install from this checkout or its local wheel.
 ```sh
 python -m pip install .
 # Alternatively, from a local build
-python -m pip install dist/infergrain-0.0.1-py3-none-any.whl
+python -m pip install dist/infergrain-0.0.1/infergrain-0.0.1-py3-none-any.whl
 ```
 
 InferGrain is currently distributed locally. If upgrading from NanoInfer,
 replace the old import and CLI name with `infergrain`. The local GPT-2
-checkpoint can stay in place. See [release notes](docs/RELEASE.md).
+checkpoint can stay in place. See [release notes](https://github.com/Mohitmhatre32/InferGrain/blob/main/docs/RELEASE.md).
 
 ## Quick start
 
 Use a trusted local GPT-2 Small folder containing model.safetensors, config.json
 and the matching tokenizer files. The default folder is `weights/gpt2` under
 your working directory. The package contains no weights and never fetches them.
-For a fresh checkout see the optional pinned download in [Phase 1B](PROGRESS.md).
+For a fresh checkout see the optional pinned download in [Phase 1B](https://github.com/Mohitmhatre32/InferGrain/blob/main/PROGRESS.md).
 
 ```sh
 infergrain --version
@@ -44,7 +47,7 @@ The benchmark uses cyclic IDs starting at zero, disables EOS stopping, and
 writes JSON trials and a CSV summary under `benchmarks/results/` or
 `--output-dir`. It runs at least two warmups and five repeats. Decode rate
 excludes the first prediction and is undefined for a single output.
-Use [the Python example](examples/generate.py) for prompt plus continuation.
+Use [the Python example](https://github.com/Mohitmhatre32/InferGrain/blob/main/examples/generate.py) for prompt plus continuation.
 
 ## Measured results
 
@@ -63,7 +66,7 @@ Across 15 matched workloads, InferGrain had lower median total latency in
 14 cached and four uncached comparisons. It used more incremental peak
 GPU allocation in all 30 comparisons. Short trials varied considerably.
 These measurements compare explicit greedy loops with eager attention.
-See [benchmark details](benchmarks/README.md). Windows CUDA, lower-precision
+See [benchmark details](https://github.com/Mohitmhatre32/InferGrain/blob/main/benchmarks/README.md). Windows CUDA, lower-precision
 GPU inference and custom GPU kernels remain unverified.
 
 ## Device selection on Windows and Linux
@@ -102,11 +105,11 @@ python -m pytest -q -rs -m cuda
 
 The last command includes a tiny CUDA comparison and an optional local GPT-2
 comparison. Skips do not establish hardware compatibility. The manual
-[CPU workflow](.github/workflows/cpu-compatibility.yml) targets Windows and
+[CPU workflow](https://github.com/Mohitmhatre32/InferGrain/blob/main/.github/workflows/cpu-compatibility.yml) targets Windows and
 Ubuntu with Python 3.12. It installs dependencies and runs offline tests.
 
 ## Phase 4 CPU profile
-Run the local [INT4 reconstruction comparison](benchmarks/README.md) with
+Run the local [INT4 reconstruction comparison](https://github.com/Mohitmhatre32/InferGrain/blob/main/benchmarks/README.md) with
 the Phase 1B checkpoint. This diagnostic leaves production inference unchanged.
 
 ```powershell
@@ -159,10 +162,10 @@ $env:HF_HUB_OFFLINE = "1"
 
 Each run writes JSON, CSV and a local INT8 safetensors snapshot under
 `benchmarks/results/`. Allow about 244 MB per run. Keep snapshots local.
-See [measurement details](benchmarks/README.md) and [results](PROGRESS.md).
+See [measurement details](https://github.com/Mohitmhatre32/InferGrain/blob/main/benchmarks/README.md) and [results](https://github.com/Mohitmhatre32/InferGrain/blob/main/PROGRESS.md).
 
 ## Phase 2B benchmarks
-Run the [CPU benchmark suite](benchmarks/README.md) from the project root
+Run the [CPU benchmark suite](https://github.com/Mohitmhatre32/InferGrain/blob/main/benchmarks/README.md) from the project root
 using the existing local checkpoint. The full command compares InferGrain
 and Hugging Face with matching cache settings and writes raw JSON and CSV
 under `benchmarks/results/`. Use the smaller command for a quick check.
@@ -201,15 +204,15 @@ $env:HF_HUB_OFFLINE = "1"
 & $python -c "import torch; from infergrain.config import GPT2Config; from infergrain.models.gpt2 import GPT2; torch.manual_seed(42); print(GPT2(GPT2Config())(torch.tensor([[1,2,3,4]])).shape)"
 ```
 
-Expected shape is `[1, 4, 64]`. See [the shape walkthrough](docs/LEARNING.md#phase-1a-walkthrough).
+Expected shape is `[1, 4, 64]`. See [the shape walkthrough](https://github.com/Mohitmhatre32/InferGrain/blob/main/docs/LEARNING.md#phase-1a-walkthrough).
 
 ## Development
 
 Install from the project root with `python -m pip install -e ".[dev]"`.
 The workspace-specific commands above use an existing development interpreter.
 Substitute your environment's Python path on a new machine. The default
-pytest suite is offline. See [the specification](docs/SPEC.md) and
-[benchmark methodology](docs/BENCHMARKS.md) for implementation details.
+pytest suite is offline. See [the specification](https://github.com/Mohitmhatre32/InferGrain/blob/main/docs/SPEC.md) and
+[benchmark methodology](https://github.com/Mohitmhatre32/InferGrain/blob/main/docs/BENCHMARKS.md) for implementation details.
 
 ## Python API
 ```python

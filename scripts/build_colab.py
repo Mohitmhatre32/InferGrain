@@ -1,16 +1,21 @@
 """Regenerate the standalone notebook from an explicit list of project files."""
 
+import argparse
+import base64
+import hashlib
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build() -> dict:
+def build(wheel: Path | None = None) -> dict:
     sources = [
         "pyproject.toml",
+        "LICENSE",
         "README.md",
         "src/infergrain/__init__.py",
         "src/infergrain/__main__.py",
@@ -92,16 +97,41 @@ print(meta)
 checkpoint()""".replace("COMMIT", repr(commit))
     )
 
-    add(
-        """# 2. Write only the embedded package sources and install in this temporary runtime.
+    if wheel:
+        with zipfile.ZipFile(wheel) as archive:
+            for name in sources:
+                if name.startswith("src/"):
+                    content = archive.read(name[4:]).decode().replace("\r\n", "\n")
+                    if content != payload[name]:
+                        raise ValueError(f"Rebuild wheel. Source mismatch in {name}")
+        data = wheel.read_bytes()
+        cells[0]["source"] = [
+            line.replace("Phase 4C", "Wheel validation").replace("project source", "the wheel")
+            for line in cells[0]["source"]
+        ]
+        cells[1]["source"].append('\nassert gpu, "Select a GPU runtime and restart."\n')
+        install = f"""# 2. Verify and install the embedded wheel in this temporary runtime.
+import base64
+project = root / {wheel.name!r}
+project.write_bytes(base64.b64decode({base64.b64encode(data).decode()!r}, validate=True))
+meta["wheel"] = project.name
+meta["wheel_sha256"] = hashlib.sha256(project.read_bytes()).hexdigest()
+assert meta["wheel_sha256"] == {hashlib.sha256(data).hexdigest()!r}
+checkpoint()
+"""
+    else:
+        install = """# 2. Write only the embedded package sources and install in this temporary runtime.
 source = PAYLOAD
 project = root / "project"
 for name, content in source.items():
     path = project / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
+""".replace("PAYLOAD", json.dumps(payload, ensure_ascii=True))
+    add(install + """
 assert "infergrain" not in sys.modules, "Restart in a fresh session to avoid stale imports."
-subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", str(project)], check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--force-reinstall",
+                "--no-deps", str(project)], check=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "transformers>=4.50",
                 "safetensors>=0.4", "numpy>=1.26", "psutil>=5.9"], check=True)
 import infergrain, transformers, psutil
@@ -119,7 +149,7 @@ scores = tiny(torch.tensor([[1,2,3,4]]))
 assert scores.shape == (1,4,64) and torch.isfinite(scores).all()
 print("Linux package smoke test PASS", infergrain.__file__, scores.shape)
 report["status"] = "Linux smoke test passed"
-checkpoint()""".replace("PAYLOAD", json.dumps(payload, ensure_ascii=True))
+checkpoint()"""
     )
 
     add("""# 3. Running this cell downloads the public GPT-2 Small files into temporary storage.
@@ -261,6 +291,32 @@ memory are PyTorch counters, not all driver memory. Five trials give only a
 rough estimate of tail latency. Keep results private until reviewed.""",
         markdown=True,
     )
+    if wheel:
+        cells[2]["source"].extend("""
+from importlib.metadata import distribution
+dist = distribution("infergrain")
+assert Path(infergrain.__file__).resolve() == dist.locate_file("infergrain/__init__.py").resolve()
+origin = json.loads(dist.read_text("direct_url.json"))
+assert origin["archive_info"]["hashes"]["sha256"] == meta["wheel_sha256"]
+meta["version"] = dist.version
+assert subprocess.check_output(["infergrain", "--version"], text=True).strip() == "infergrain " + dist.version
+checkpoint()
+""".splitlines(True))
+        cells[3]["source"].extend("""
+report["status"] = "checking CLI"
+checkpoint()
+cmd = ["infergrain", "generate", "--model", str(weights), "--prompt", "Artificial intelligence is", "--json"]
+cli = json.loads(subprocess.check_output(cmd, text=True))
+report["cli"] = cli
+checkpoint()
+assert cli["device"].startswith("cuda") and cli["cache"]
+assert cli["token_ids"] == [257,649,2214,286,2267,326,468,587,287,262,2499,329,257,981,783,13]
+print("CLI passed", cli["device"], cli["text"])
+""".splitlines(True))
+        cells[6]["source"] = [
+            line.replace("InferGrain-results", "InferGrain-Wheel-results")
+            for line in cells[6]["source"]
+        ]
     notebook = {
         "cells": cells,
         "metadata": {
@@ -295,4 +351,7 @@ def write_notebook(notebook: dict, name: str) -> None:
 
 
 if __name__ == "__main__":
-    write_notebook(build(), "InferGrain_Colab.ipynb")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wheel", type=Path, help="embed a local InferGrain wheel for GPU checks")
+    wheel = parser.parse_args().wheel
+    write_notebook(build(wheel), "InferGrain_Wheel.ipynb" if wheel else "InferGrain_Colab.ipynb")

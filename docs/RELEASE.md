@@ -9,7 +9,7 @@ Python build frontend in your development environment.
 
 ```sh
 python -m pip install build
-python -m build
+python -m build --outdir dist/infergrain-0.0.1
 ```
 
 In a separate empty virtual environment, install the resulting wheel with
@@ -31,6 +31,24 @@ repository tests, benchmarks, examples and documentation. The wheel contains
 only the runtime package and distribution metadata. Inspect both archives
 before any external release. Use the dev extra to run tests from source.
 
+## Verify the wheel on a hosted Linux GPU
+
+From the Git checkout with development dependencies installed, run
+
+```sh
+python scripts/build_colab.py --wheel dist/infergrain-0.0.1/infergrain-0.0.1-py3-none-any.whl
+```
+
+Upload `notebooks/InferGrain_Wheel.ipynb` to a fresh Colab GPU runtime.
+Keep the notebook private because it embeds the wheel. Run the six cells
+in order. Cell 2 installs the wheel and checks its SHA-256 against pip's
+installation record. Cell 3 downloads about 551 MB of GPT-2 files and
+checks automatic CUDA selection with the installed CLI. Cells 4 and 5
+exercise the installed Python API. Expect 12 passing parity checks, four
+benchmark rows and `PASS Linux + CUDA`. Cell 6 downloads
+`InferGrain-Wheel-results.zip`. If a check fails, stop and run cell 6
+for available diagnostics. Regenerate after rebuilding the wheel.
+
 ## Naming and distribution
 
 The distribution, Python module and console command all use `infergrain`
@@ -43,9 +61,12 @@ Use a fresh environment and update scripts to import `infergrain`.
 The INT4 loader accepts the original snapshot metadata key, and the CPU
 report combiner recognizes earlier NanoInfer benchmark labels.
 
-**No project license has been selected.** Only the owner can choose one.
-Keep the artifacts local pending a code and attribution review. Do not
-publish or upload to a package registry without separate authorization.
+The owner selected [MIT](../LICENSE) for InferGrain. Check that both
+archives contain the license and that their metadata lists MIT. Keep the
+artifacts local until the GPU check and attribution review are complete.
+Use only the two reviewed files under `dist/infergrain-0.0.1/`. Older
+builds in `dist/` may share the same version. Publication to either
+TestPyPI or PyPI requires separate approval.
 
 ## Dependency and model review
 

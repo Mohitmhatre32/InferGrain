@@ -17,6 +17,7 @@ weights/
 benchmarks/results/
 # Standalone Colab notebooks embed a generated copy of the source.
 /notebooks/InferGrain_Colab.ipynb
+/notebooks/InferGrain_Wheel.ipynb
 /notebooks/InferGrain_4D_GPU.ipynb
 /notebooks/NanoInfer_Colab.ipynb
 /notebooks/NanoInfer_4D_GPU.ipynb

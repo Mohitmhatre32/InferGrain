@@ -15,11 +15,48 @@ retain the names used when the experiments ran. For current commands see
 - [ ] Phase 4 — custom GPU kernel pending, no local CUDA device
 - [x] Phase 4B — automatic FP32 device selection and CPU fallback
 - [x] Phase 4C — Linux and NVIDIA CUDA parity on Colab
-- [ ] Manual Windows/Linux GitHub workflow execution
+- [x] Manual Windows/Linux GitHub workflow execution
 - [x] Phase 4D — extended GPU comparison with Hugging Face
 - [x] Phase 5 — local packaging
 
 ## Recorded evidence
+### 2026-12-23 — MIT release candidate
+
+The owner selected MIT with copyright 2026 Mohitmhatre32. Updated the
+package metadata and raised the build backend minimum to setuptools 77.0.3
+for SPDX license support. Runtime dependencies are unchanged.
+Built the source archive using setuptools 80.9.0 and the wheel from that
+archive with pip wheel in `dist/infergrain-0.0.1/`. Validated both metadata
+records with packaging.metadata and compared the license and runtime
+modules with the checkout. Regenerated the [Colab notebook](docs/RELEASE.md)
+and verified its six cells compile and embed this wheel SHA-256
+
+```text
+c4cbba51b7505762ad00c801345bc478df0e64d8f89f5a3b293cd9b579ac7645
+```
+
+Windows CPU, Python 3.12.10. `python -m ruff check .` passed and
+`python -m pytest -q` passed 103 tests with 7 deselected and three existing
+warnings. Reinstalled the candidate in the Phase 5 environment offline.
+Outside the checkout, pip check, version, 16-token generation and the
+five-trial CPU benchmark with JSON and CSV validation passed.
+Hosted wheel validation and publication remain pending.
+
+### 2026-12-23 — CPU compatibility
+
+The supplied [GitHub Actions run #1](https://github.com/Mohitmhatre32/InferGrain/actions/runs/51355878207)
+passed on ubuntu-latest and windows-latest at commit `780c4aa` in 3m 3s
+overall. Both jobs used Python 3.12, CPU PyTorch and an editable install.
+Both reported the same Node 20 warning. Updated checkout and setup-python
+to v6 locally. A new hosted run is needed to verify the workflow update.
+
+Generated the [wheel validation notebook](docs/RELEASE.md) with
+`python scripts/build_colab.py --wheel dist/infergrain-0.0.1-py3-none-any.whl`.
+Verified all six code cells compile and the embedded wheel matches the
+local artifact byte for byte. On Windows CPU, `python -m ruff check .`
+passed and `python -m pytest -q` passed 103 tests with 7 deselected and
+three existing Transformers warnings. The Linux CUDA wheel run is pending.
+
 ### 2026-12-22 — Phase 0
 Windows 11 AMD64 build 26300, Intel Core i5-12450H, Intel UHD Graphics.
 Initial free disk 20.42 GiB, RAM 3.32 GiB available of 15.70 GiB.
