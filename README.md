@@ -1,17 +1,75 @@
-# NanoInfer
-An educational, small-model inference runtime. Build your own GPT-2 forward pass, generation loop, KV cache, and progressively measured optimizations.
+# InferGrain
+InferGrain is an educational GPT-2 Small inference engine with its own PyTorch
+forward pass, greedy decoder and optional per-request KV cache. It accepts
+one unpadded sequence. Hugging Face supplies configuration and tokenization.
+FP32 inference has run on Windows CPU and Linux CPU and CUDA (Tesla T4).
+The INT8 and packed INT4 weight experiments are CPU-only.
 
-**Current state** — Local FP32 inference defaults to CUDA when available and falls back
-to CPU. Windows CPU is tested. Linux and actual CUDA execution remain unverified.
-Phase 3B supports optional INT8 and packed INT4 weight storage for GPT-2 Small on CPU with
-one unpadded prompt, greedy decoding and optional per-request KV caching.
-Hugging Face supplies configuration and tokenization. NanoInfer performs every
-forward pass and selects each new token.
+## Local installation
+
+Use Python 3.11+ in a fresh virtual environment. On Windows run
+`python -m venv .venv` and `.\.venv\Scripts\Activate.ps1`. On Linux use
+`python3 -m venv .venv` and `source .venv/bin/activate`.
+Select a [PyTorch build](https://pytorch.org/get-started/locally/) for your
+hardware, then install from this checkout or its local wheel.
+
+```sh
+python -m pip install .
+# Alternatively, from a local build
+python -m pip install dist/infergrain-0.0.1-py3-none-any.whl
+```
+
+InferGrain is currently distributed locally. If upgrading from NanoInfer,
+replace the old import and CLI name with `infergrain`. The local GPT-2
+checkpoint can stay in place. See [release notes](docs/RELEASE.md).
+
+## Quick start
+
+Use a trusted local GPT-2 Small folder containing model.safetensors, config.json
+and the matching tokenizer files. The default folder is `weights/gpt2` under
+your working directory. The package contains no weights and never fetches them.
+For a fresh checkout see the optional pinned download in [Phase 1B](PROGRESS.md).
+
+```sh
+infergrain --version
+infergrain generate --model weights/gpt2 --prompt "Artificial intelligence is" --max-new-tokens 16
+infergrain generate --model weights/gpt2 --prompt "Hello" --device cpu --no-cache --json
+infergrain bench --model weights/gpt2 --prompt-len 16 --max-new-tokens 16 --cache
+```
+
+Use `python -m infergrain` if the console command is outside PATH.
+Both commands default to automatic device selection and cached FP32 inference.
+Generation prints only the continuation. JSON includes IDs, device and timing.
+The benchmark uses cyclic IDs starting at zero, disables EOS stopping, and
+writes JSON trials and a CSV summary under `benchmarks/results/` or
+`--output-dir`. It runs at least two warmups and five repeats. Decode rate
+excludes the first prediction and is undefined for a single output.
+Use [the Python example](examples/generate.py) for prompt plus continuation.
+
+## Measured results
+
+On a Colab Tesla T4, Linux, PyTorch 2.14.1+cu130 and Transformers 5.24.1,
+GPT-2 Small FP32, batch 1, 512 input and 64 output tokens, two warmups
+and five timed trials per configuration yielded these medians.
+
+| Engine | Cache | Decode tokens/s | Total ms |
+|---|---|---:|---:|
+| Hugging Face eager | Off | 16.26 | 3908.23 |
+| InferGrain | Off | 14.79 | 4315.42 |
+| Hugging Face eager | On | 95.38 | 718.42 |
+| InferGrain | On | 99.54 | 680.80 |
+
+Across 15 matched workloads, InferGrain had lower median total latency in
+14 cached and four uncached comparisons. It used more incremental peak
+GPU allocation in all 30 comparisons. Short trials varied considerably.
+These measurements compare explicit greedy loops with eager attention.
+See [benchmark details](benchmarks/README.md). Windows CUDA, lower-precision
+GPU inference and custom GPU kernels remain unverified.
 
 ## Device selection on Windows and Linux
 
 ```python
-from nanoinfer import InferenceEngine
+from infergrain import InferenceEngine
 
 engine = InferenceEngine.from_pretrained("openai-community/gpt2", use_kv_cache=True)
 print(engine.device)
@@ -60,8 +118,8 @@ $env:HF_HUB_OFFLINE = "1"
 The default remains FP32. Convert a private model copy with 32 weights per scale.
 
 ```python
-from nanoinfer import InferenceEngine
-from nanoinfer.quantization.int4 import quantize_model
+from infergrain import InferenceEngine
+from infergrain.quantization.int4 import quantize_model
 
 engine = InferenceEngine.from_pretrained("openai-community/gpt2", device="cpu", use_kv_cache=True)
 engine.model = quantize_model(engine.model, group_size=32)
@@ -84,8 +142,8 @@ The default engine remains FP32. To convert the 48 attention and MLP projections
 on a private copy and use cached generation, run the following from the project root.
 
 ```python
-from nanoinfer import InferenceEngine
-from nanoinfer.quantization.int8 import quantize_model
+from infergrain import InferenceEngine
+from infergrain.quantization.int8 import quantize_model
 
 engine = InferenceEngine.from_pretrained("openai-community/gpt2", device="cpu", use_kv_cache=True)
 engine.model = quantize_model(engine.model)
@@ -105,7 +163,7 @@ See [measurement details](benchmarks/README.md) and [results](PROGRESS.md).
 
 ## Phase 2B benchmarks
 Run the [CPU benchmark suite](benchmarks/README.md) from the project root
-using the existing local checkpoint. The full command compares NanoInfer
+using the existing local checkpoint. The full command compares InferGrain
 and Hugging Face with matching cache settings and writes raw JSON and CSV
 under `benchmarks/results/`. Use the smaller command for a quick check.
 
@@ -123,7 +181,7 @@ Setup for a fresh checkout is in PROGRESS.md. The engine never downloads files.
 ```powershell
 $python = ".\.cache\phase1\Scripts\python.exe"
 $env:HF_HUB_OFFLINE = "1"
-& $python -c "from nanoinfer import InferenceEngine; engine = InferenceEngine.from_pretrained('openai-community/gpt2', use_kv_cache=True); result = engine.generate('Artificial intelligence is', max_new_tokens=16); print(repr(result.text)); print(result.token_ids)"
+& $python -c "from infergrain import InferenceEngine; engine = InferenceEngine.from_pretrained('openai-community/gpt2', use_kv_cache=True); result = engine.generate('Artificial intelligence is', max_new_tokens=16); print(repr(result.text)); print(result.token_ids)"
 & $python -m pytest -q tests/test_cache.py
 & $python -m pytest -q -s -m integration
 & $python benchmarks/phase2a.py
@@ -140,43 +198,22 @@ $python = ".\.cache\phase1\Scripts\python.exe"
 $env:HF_HUB_OFFLINE = "1"
 & $python -m pytest -q -s
 & $python -m ruff check .
-& $python -c "import torch; from nanoinfer.config import GPT2Config; from nanoinfer.models.gpt2 import GPT2; torch.manual_seed(42); print(GPT2(GPT2Config())(torch.tensor([[1,2,3,4]])).shape)"
+& $python -c "import torch; from infergrain.config import GPT2Config; from infergrain.models.gpt2 import GPT2; torch.manual_seed(42); print(GPT2(GPT2Config())(torch.tensor([[1,2,3,4]])).shape)"
 ```
 
 Expected shape is `[1, 4, 64]`. See [the shape walkthrough](docs/LEARNING.md#phase-1a-walkthrough).
 
-## Start here (Windows PowerShell)
-1. Extract this folder and open it as a project in Codex.
-2. Open a terminal in the folder, then:
-   ```powershell
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\python.exe scripts/preflight.py
-   ```
-   If Python 3.11 is not installed, use an available supported 3.11+ interpreter. Do not change the OS just for this project.
-3. Ask Codex to inspect preflight output and select a supported PyTorch installation using the official selector. Then install the project in your environment:
-   ```powershell
-   .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-   .\.venv\Scripts\python.exe -m pytest
-   ```
-   Check dependency resolution and pin the actual working versions in a requirements lock/snapshot before reference benchmarking. GPU wheel installation should precede the editable install. No model download is needed for scaffold tests.
-4. Run the offline checks above. The integration checks require local model files.
+## Development
 
-Linux/macOS: use `python3 -m venv .venv`, then `.venv/bin/python` instead of the Windows interpreter path. CPU first; optional GPU work depends on hardware and supported runtime. A GPU is not required for the first three phases.
-
-## What's included
-- AGENTS.md — persistent Codex instructions
-- PROMPTS.md — copy/paste phase requests
-- docs/SPEC.md — architecture, contracts and implementation details
-- docs/ROADMAP.md — phase gates and deliverables
-- docs/BENCHMARKS.md — fairness, correctness and evaluation
-- docs/LEARNING.md — concepts and hands-on exercises
-- docs/REFERENCES.md — official resources
-- PROGRESS.md — evidence-based tracking
-- pyproject.toml, src/, tests/, scripts/preflight.py — package, tiny model, checks and environment probe
+Install from the project root with `python -m pip install -e ".[dev]"`.
+The workspace-specific commands above use an existing development interpreter.
+Substitute your environment's Python path on a new machine. The default
+pytest suite is offline. See [the specification](docs/SPEC.md) and
+[benchmark methodology](docs/BENCHMARKS.md) for implementation details.
 
 ## Python API
 ```python
-from nanoinfer import InferenceEngine
+from infergrain import InferenceEngine
 engine = InferenceEngine.from_pretrained("openai-community/gpt2", device="cpu", use_kv_cache=True)
 result = engine.generate("Artificial intelligence is", max_new_tokens=16)
 print(result.text)

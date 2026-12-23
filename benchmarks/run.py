@@ -18,7 +18,7 @@ import transformers
 from transformers import GPT2LMHeadModel
 
 from benchmarks.compare import PASSAGES, PROMPTS, evaluate, measure
-from nanoinfer import InferenceEngine
+from infergrain import InferenceEngine
 
 METRICS = ("prefill_ms", "ttft_ms", "decode_ms", "total_ms", "decode_tps", "total_tps", "cpu_rss")
 MODEL = Path("weights/gpt2")
@@ -163,7 +163,7 @@ def main() -> None:
         report["metadata"] = metadata(args)
         start = perf_counter()
         engine = InferenceEngine.from_pretrained(MODEL, device="cpu")
-        report["load_ms"]["NanoInfer_with_tokenizer"] = (perf_counter() - start) * 1000
+        report["load_ms"]["InferGrain_with_tokenizer"] = (perf_counter() - start) * 1000
         start = perf_counter()
         hf = (
             GPT2LMHeadModel.from_pretrained(
@@ -174,7 +174,7 @@ def main() -> None:
             .eval()
         )
         report["load_ms"]["HF_model_only"] = (perf_counter() - start) * 1000
-        models = {"HF": hf, "NanoInfer": engine.model}
+        models = {"HF": hf, "InferGrain": engine.model}
         report["quality"] = evaluate(models, engine.tokenizer)
         save(base, report)
         for count in args.outputs:

@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 import torch
 
-from nanoinfer import InferenceEngine
-from nanoinfer.cache.kv import KVCache
-from nanoinfer.config import GPT2Config
-from nanoinfer.device import resolve_device
-from nanoinfer.models.gpt2 import GPT2
+from infergrain import InferenceEngine
+from infergrain.cache.kv import KVCache
+from infergrain.config import GPT2Config
+from infergrain.device import resolve_device
+from infergrain.models.gpt2 import GPT2
 
 
 def test_cpu_override(monkeypatch):
@@ -62,8 +62,8 @@ def test_automatic_placement_failure(monkeypatch, caplog):
         assert device == torch.device("cuda:0")
         raise RuntimeError("simulated placement failure")
 
-    monkeypatch.setattr("nanoinfer.engine.load_local", lambda _: (model, None, 63))
-    monkeypatch.setattr("nanoinfer.engine.resolve_device", lambda _: torch.device("cuda:0"))
+    monkeypatch.setattr("infergrain.engine.load_local", lambda _: (model, None, 63))
+    monkeypatch.setattr("infergrain.engine.resolve_device", lambda _: torch.device("cuda:0"))
     monkeypatch.setattr(model, "to", fail)
     engine = InferenceEngine.from_pretrained("local")
     assert engine.device == torch.device("cpu")
@@ -82,7 +82,7 @@ def test_cuda_tiny(monkeypatch):
         cpu = GPT2(GPT2Config())
         gpu = GPT2(GPT2Config())
         gpu.load_state_dict(cpu.state_dict())
-    monkeypatch.setattr("nanoinfer.engine.load_local", lambda _: (gpu, None, 63))
+    monkeypatch.setattr("infergrain.engine.load_local", lambda _: (gpu, None, 63))
     engine = InferenceEngine.from_pretrained("local", use_kv_cache=True)
     assert engine.device.type == "cuda"
     assert engine.model.wte.weight is engine.model.lm_head.weight

@@ -7,8 +7,8 @@ import torch
 from safetensors.torch import load_file
 from torch import Tensor
 
-from nanoinfer.config import GPT2Config
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.config import GPT2Config
+from infergrain.models.gpt2 import GPT2
 
 if TYPE_CHECKING:
     from transformers import PreTrainedTokenizerBase

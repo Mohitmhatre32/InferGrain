@@ -11,7 +11,7 @@ from safetensors.torch import save_model
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.models.gpt2 import GPT2
 
 
 def _positive(value: int) -> None:
@@ -164,13 +164,14 @@ def _metadata(model: GPT2, revision: str) -> dict:
 def save_int4(model: GPT2, path: Path, *, revision: str) -> None:
     """Store a local versioned snapshot with explicit group padding."""
     info = _metadata(model, revision)
-    save_model(model, str(path), metadata={"nanoinfer": json.dumps(info)})
+    save_model(model, str(path), metadata={"infergrain": json.dumps(info)})
 
 
 def load_int4(model: GPT2, path: Path, *, revision: str) -> GPT2:
     """Restore into a private copy of a matching local model after format checks."""
     with safe_open(path, framework="pt", device="cpu") as file:
-        info = json.loads((file.metadata() or {}).get("nanoinfer", "{}"))
+        metadata = file.metadata() or {}
+        info = json.loads(metadata.get("infergrain", metadata.get("nanoinfer", "{}")))
         if not isinstance(info, dict) or info.get("revision") != revision:
             raise ValueError("missing or mismatched INT4 source revision")
         size = info.get("group_size")

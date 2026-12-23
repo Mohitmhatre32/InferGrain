@@ -17,9 +17,9 @@ from torch.nn import functional as F
 
 from benchmarks.compare import PASSAGES, PROMPTS, measure
 from benchmarks.run import MODEL, arguments, metadata, save, summarize
-from nanoinfer import InferenceEngine
-from nanoinfer.quantization import int4
-from nanoinfer.quantization.int8 import Int8Linear, quantize_model, save_int8, storage_bytes
+from infergrain import InferenceEngine
+from infergrain.quantization import int4
+from infergrain.quantization.int8 import Int8Linear, quantize_model, save_int8, storage_bytes
 
 
 @torch.inference_mode()
@@ -80,7 +80,7 @@ def trial(mode: str, folder: Path, artifact: Path) -> None:
     gc.collect()
     modules = [m for m in engine.model.modules() if isinstance(m, (Int8Linear, int4.Int4Linear))]
     config = {
-        "backend": "NanoInfer",
+        "backend": "InferGrain",
         "cache": True,
         "quantization": mode if converted else None,
         "prompt_len": 16,
@@ -106,7 +106,7 @@ def trial(mode: str, folder: Path, artifact: Path) -> None:
     samples = []
     process = psutil.Process()
     for i in range(args.warmup + args.repeats):
-        row = measure(engine.model, "NanoInfer", True, list(range(16)), 16)
+        row = measure(engine.model, "InferGrain", True, list(range(16)), 16)
         if len(row["ids"]) != 16 or (samples and samples[0]["ids"] != row["ids"]):
             raise ValueError("unexpected output count or nondeterministic generation")
         if i >= args.warmup:

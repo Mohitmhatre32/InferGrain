@@ -20,7 +20,11 @@ def verify(path: Path) -> dict:
     for case, row in zip(report["cases"], rows, strict=True):
         config = case["config"]
         pair = config["prompt_len"], config["generation_len_requested"]
-        key = (*pair, config["backend"], config["cache"])
+        # Keep original labels intact for CSV verification and provenance.
+        backend = config["backend"]
+        if backend == "NanoInfer":
+            backend = "InferGrain"
+        key = (*pair, backend, config["cache"])
         if key in variants:
             raise ValueError(f"duplicate configuration {key}")
         variants.add(key)
@@ -45,7 +49,7 @@ def verify(path: Path) -> dict:
     if not expected or variants != {
         (*pair, name, cache)
         for pair in expected
-        for name in ("HF", "NanoInfer")
+        for name in ("HF", "InferGrain")
         for cache in (False, True)
     }:
         raise ValueError("incomplete four-mode workload")

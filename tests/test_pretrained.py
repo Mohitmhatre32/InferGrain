@@ -6,8 +6,8 @@ import pytest
 import torch
 from transformers import GPT2LMHeadModel
 
-from nanoinfer import InferenceEngine
-from nanoinfer.cache.kv import KVCache
+from infergrain import InferenceEngine
+from infergrain.cache.kv import KVCache
 
 pytestmark = pytest.mark.integration
 

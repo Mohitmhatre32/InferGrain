@@ -9,10 +9,10 @@ from safetensors import safe_open
 from safetensors.torch import load_model
 from torch.nn import functional as F
 
-from nanoinfer import InferenceEngine
-from nanoinfer.config import GPT2Config
-from nanoinfer.models.gpt2 import GPT2
-from nanoinfer.quantization.int8 import (
+from infergrain import InferenceEngine
+from infergrain.config import GPT2Config
+from infergrain.models.gpt2 import GPT2
+from infergrain.quantization.int8 import (
     Int8Linear,
     dequantize,
     quantize,
@@ -87,7 +87,7 @@ def test_tiny_model(tmp_path):
     path = tmp_path / "tiny.safetensors"
     save_int8(smaller, path, revision="local-test")
     with safe_open(path, framework="pt") as f:
-        meta = json.loads(f.metadata()["nanoinfer"])
+        meta = json.loads(f.metadata()["infergrain"])
     assert meta["revision"] == "local-test"
     assert meta["layers"]["h.0.attn.c_attn"]["original_shape"] == [96, 32]
     other = quantize_model(model)

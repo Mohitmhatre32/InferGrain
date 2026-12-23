@@ -6,8 +6,8 @@ from time import perf_counter
 import torch
 from torch.nn import functional as F
 
-from nanoinfer.cache.kv import KVCache
-from nanoinfer.generation import greedy
+from infergrain.cache.kv import KVCache
+from infergrain.generation import greedy
 
 # Original evaluation-only text. Each line is an independent context.
 PASSAGES = (
@@ -29,8 +29,8 @@ PROMPTS = ("The library closes at", "How can a small boat", "In the morning, I")
 
 @torch.inference_mode()
 def measure(model, backend: str, cache: bool, prompt: list[int], count: int) -> dict:
-    """Use production NanoInfer and an explicit reference loop. Neither stops on EOS."""
-    if backend == "NanoInfer":
+    """Use production InferGrain and an explicit reference loop. Neither stops on EOS."""
+    if backend == "InferGrain":
         ids, stats = greedy(model, prompt, count, None, use_kv_cache=cache)
         prefill, ttft = stats.prefill_ms, stats.ttft_ms
         decode, total = stats.decode_ms, stats.total_ms
@@ -74,10 +74,10 @@ def measure(model, backend: str, cache: bool, prompt: list[int], count: int) -> 
 @torch.inference_mode()
 def score(model, backend: str, cache: bool, tokens: torch.Tensor) -> torch.Tensor:
     """Use a prefill and one incremental chunk when checking cache correctness."""
-    past = KVCache() if cache and backend == "NanoInfer" else None
+    past = KVCache() if cache and backend == "InferGrain" else None
     parts = []
     for chunk in tokens.chunk(2, dim=1) if cache else [tokens]:
-        if backend == "NanoInfer":
+        if backend == "InferGrain":
             logits = model(chunk, cache=past)
         else:
             result = model(chunk, past_key_values=past, use_cache=cache)

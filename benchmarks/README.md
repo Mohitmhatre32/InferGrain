@@ -1,4 +1,37 @@
 # Benchmarks
+## Build the standalone Colab notebooks
+
+From a Git checkout with the development dependencies installed, run
+
+```sh
+python scripts/build_colab.py
+python scripts/build_gpu_colab.py
+```
+
+The first command creates `notebooks/InferGrain_Colab.ipynb` for Linux and
+CUDA validation. The second creates `notebooks/InferGrain_4D_GPU.ipynb`.
+Regenerate after source changes. Keep these private, generated copies and
+downloaded results out of Git.
+
+## Phase 4D hosted GPU matrix
+
+Upload `notebooks/InferGrain_4D_GPU.ipynb` to a fresh GPU runtime and run
+the six code cells. The notebook includes a copy of the source. It downloads
+the same pinned GPT-2 checkpoint as Phase 4C. The test uses InferGrain's
+greedy loop and an explicit Hugging Face eager loop, FP32 batch 1, with
+and without caching. Each trial uses prompt IDs from zero through length
+minus one. Both loops disable EOS stopping. Two warmups precede five
+measured trials. CUDA synchronization brackets timing. Memory counters
+include both resident models. Extra peak subtracts resident allocated bytes.
+
+Prompt lengths 16, 64, 128, 256 and 512 cross output lengths 16, 32 and 64.
+Mode order rotates. The JSON stores IDs in the order recorded in modes,
+natural prompt checks, first differences, raw samples and summary rows.
+A parity flag requires review even if all timings completed. Resume an
+interrupted run by rerunning cell 5 in the same live session. Cell 6 exports
+the JSON and CSV without model files. Rebuild using
+`python scripts/build_gpu_colab.py` from the root after editing the runner.
+
 ## Phase 4 CPU diagnostic
 
 Run `python -m benchmarks.profile_cpu` from the project root. The local
@@ -24,7 +57,7 @@ RSS is measured after each request. Each run writes the INT8 file under the
 run ID and the INT4 file under that ID plus `.int4.safetensors`.
 
 To restore a trusted local INT4 snapshot, use
-`nanoinfer.quantization.int4.load_int4(fp32_model, path, revision=revision)`
+`infergrain.quantization.int4.load_int4(fp32_model, path, revision=revision)`
 with a matching GPT-2 model, a Path and the source revision from the run JSON.
 This validation path constructs a quantized copy before loading, so allow
 extra conversion memory. The input model stays unchanged.
@@ -43,15 +76,15 @@ counted once), serialized bytes, scale bytes, code bytes and the theoretical
 largest temporary weight matrix. Process RSS includes the Python runtime,
 tokenizer and allocator after each trial. It does not measure peak conversion
 or inference memory. The original FP32 checkpoint includes old attention masks
-that NanoInfer reconstructs, so compare tensor bytes for model storage.
+that InferGrain reconstructs, so compare tensor bytes for model storage.
 
 The same Phase 2B passages are scored as whole sequences without caching.
 Top-1 agreement compares every row including final positions, while loss
 excludes the first target of each window. The three natural continuations
 use cached decoding with eight outputs each. A changed token changes the
 subsequent context, so inspect the first difference separately.
-The generated safetensors file is a NanoInfer state snapshot for a matching
-quantized model, with versioned metadata under `nanoinfer`. To restore it,
+The generated safetensors file is a InferGrain state snapshot for a matching
+quantized model, with versioned metadata under `infergrain`. To restore it,
 use `safetensors.torch.load_model` on a matching `quantize_model` result.
 
 ## Phase 2B CPU comparison
@@ -73,7 +106,7 @@ prompt lengths 16, 64, 128 and 256, and output lengths 16, 32 and 64.
 Use `--threads`, `--warmup` (minimum 2) and `--repeats` (minimum 5) to customize.
 The full run can take tens of minutes. Each combination that fits the model
 context runs on the same FP32 weights, batch 1, in four modes. Hugging Face
-uses eager GPT-2 and an explicit greedy loop. NanoInfer uses its own greedy
+uses eager GPT-2 and an explicit greedy loop. InferGrain uses its own greedy
 loop. Both run with caching off and on, project all input positions, start
 each request fresh and ignore EOS for the fixed output count. Each trial
 rotates the order of the four modes. Warmups and measurements use identical
@@ -89,7 +122,7 @@ The runner updates both files after each four-mode workload. Check for
 represent null metrics. The output folder is ignored by Git.
 
 - Timings use perf_counter after IDs are ready. Model loading and the untimed
-  checks happen before warmups. Load times are separate in JSON. NanoInfer
+  checks happen before warmups. Load times are separate in JSON. InferGrain
   includes tokenizer loading and HF loads the model alone, in that order.
 - Prefill ends at the first forward return. TTFT ends after first-token
   selection. Decode throughput counts only the remaining N−1 predictions
@@ -116,7 +149,7 @@ positions 1 through length−1 in each window and divide by the total number
 of targets before exponentiating. This small perplexity check tests numerical
 consistency and does not establish broad language quality.
 
-For the earlier fixed NanoInfer-only check, use `python benchmarks/phase2a.py`.
+For the earlier fixed InferGrain-only check, use `python benchmarks/phase2a.py`.
 
 ### Recovering completed workloads
 If a run stops, use the length flags to collect missing four-mode workloads.

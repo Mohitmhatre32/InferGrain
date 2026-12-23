@@ -12,7 +12,7 @@ from statistics import median
 import torch
 import transformers
 
-from nanoinfer import InferenceEngine
+from infergrain import InferenceEngine
 
 
 def main() -> None:
@@ -44,7 +44,7 @@ def main() -> None:
         "threads": torch.get_num_threads(),
         "model": "openai-community/gpt2",
         "weight_bytes": (path / "model.safetensors").stat().st_size,
-        "backend": "NanoInfer CPU eager",
+        "backend": "InferGrain CPU eager",
         "dtype": "float32",
         "quantization": None,
         "seed": 42,

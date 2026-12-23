@@ -13,11 +13,11 @@ from torch import nn
 
 from benchmarks.compare import measure
 from benchmarks.run import MODEL, arguments, metadata, save, summarize
-from nanoinfer import InferenceEngine
-from nanoinfer.cache.kv import KVCache
-from nanoinfer.models.gpt2 import GPT2
-from nanoinfer.quantization import int4
-from nanoinfer.quantization.int8 import storage_bytes
+from infergrain import InferenceEngine
+from infergrain.cache.kv import KVCache
+from infergrain.models.gpt2 import GPT2
+from infergrain.quantization import int4
+from infergrain.quantization.int8 import storage_bytes
 
 
 def expand_once(model: GPT2) -> GPT2:
@@ -82,7 +82,7 @@ def compare(models: dict[str, GPT2], warmup: int, repeats: int) -> list[dict]:
             for _ in range(10):
                 layer(x)
             layer_ms = (perf_counter() - start) * 1000 / 10
-            row = measure(models[name], "NanoInfer", True, prompt[0].tolist(), 16)
+            row = measure(models[name], "InferGrain", True, prompt[0].tolist(), 16)
             if expected is None:
                 expected = row["ids"]
             if len(row["ids"]) != 16 or row["ids"] != expected:
@@ -98,7 +98,7 @@ def compare(models: dict[str, GPT2], warmup: int, repeats: int) -> list[dict]:
         rows = samples[name]
         times = [r["layer_ms"] for r in rows]
         config = {
-            "backend": "NanoInfer",
+            "backend": "InferGrain",
             "cache": True,
             "variant": name,
             "prompt_len": 16,

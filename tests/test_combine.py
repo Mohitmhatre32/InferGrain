@@ -8,11 +8,11 @@ from benchmarks.combine import combine
 from benchmarks.run import METRICS, save, summarize
 
 
-def session(path, prompts, threads=4):
+def session(path, prompts, threads=4, engine="InferGrain"):
     cases = []
     for length in prompts:
         for count in (16, 32, 64):
-            for backend in ("HF", "NanoInfer"):
+            for backend in ("HF", engine):
                 for cache in (False, True):
                     config = {
                         "prompt_len": length,
@@ -51,7 +51,7 @@ def session(path, prompts, threads=4):
 
 
 def test_join_sessions(tmp_path):
-    a = session(tmp_path / "a", [16, 64])
+    a = session(tmp_path / "a", [16, 64], engine="NanoInfer")
     b = session(tmp_path / "b", [128, 256])
     report = combine([a, b])
     assert len(report["cases"]) == 48

@@ -10,7 +10,7 @@ from safetensors.torch import save_model
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.models.gpt2 import GPT2
 
 
 @torch.no_grad()
@@ -105,4 +105,4 @@ def save_int8(model: GPT2, path: Path, *, revision: str) -> None:
         "encoding": "symmetric signed int8 [-127,127] per output row",
         "nibble_order": None,
     }
-    save_model(model, str(path), metadata={"nanoinfer": json.dumps(info)})
+    save_model(model, str(path), metadata={"infergrain": json.dumps(info)})

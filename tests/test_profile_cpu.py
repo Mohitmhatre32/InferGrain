@@ -3,9 +3,9 @@
 import torch
 
 from benchmarks.profile_cpu import compare, expand_once, profile_step
-from nanoinfer.config import GPT2Config
-from nanoinfer.models.gpt2 import GPT2
-from nanoinfer.quantization.int4 import Int4Linear, quantize_model
+from infergrain.config import GPT2Config
+from infergrain.models.gpt2 import GPT2
+from infergrain.quantization.int4 import Int4Linear, quantize_model
 
 
 def test_profile_comparison():

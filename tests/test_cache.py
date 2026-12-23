@@ -3,10 +3,10 @@
 import pytest
 import torch
 
-from nanoinfer import InferenceEngine
-from nanoinfer.cache.kv import KVCache
-from nanoinfer.config import GPT2Config
-from nanoinfer.models.gpt2 import GPT2
+from infergrain import InferenceEngine
+from infergrain.cache.kv import KVCache
+from infergrain.config import GPT2Config
+from infergrain.models.gpt2 import GPT2
 
 
 @pytest.fixture

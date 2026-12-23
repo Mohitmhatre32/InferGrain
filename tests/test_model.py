@@ -2,8 +2,8 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from nanoinfer.config import GPT2Config
-from nanoinfer.models.gpt2 import GPT2, gelu_new
+from infergrain.config import GPT2Config
+from infergrain.models.gpt2 import GPT2, gelu_new
 
 
 @pytest.fixture

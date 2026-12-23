@@ -5,8 +5,8 @@ import math
 import torch
 from torch import Tensor, nn
 
-from nanoinfer.cache.kv import KVCache, LayerKV
-from nanoinfer.config import GPT2Config
+from infergrain.cache.kv import KVCache, LayerKV
+from infergrain.config import GPT2Config
 
 
 def gelu_new(x: Tensor) -> Tensor:

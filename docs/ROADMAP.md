@@ -14,7 +14,7 @@ Implement checkpoint mapping/validation, reference tokenizer, greedy loop and ba
 Implement per-layer K/V concat and position offset; use prompt prefill then incremental decode. Tests: cached vs uncached logits at every step, whole vs chunked prompt, reset, length invariants, context overflow, EOS and request isolation. Gate: FP32 parity with baseline, deterministic greedy outputs on chosen prompts; measured cache vs no-cache benchmark on CPU. Stop.
 
 ## 2B — Performance measurement
-Build CLI benchmark runner following BENCHMARKS.md. Compare HF explicit greedy loop with like-for-like cache settings, and NanoInfer no-cache/cache. Add preallocated KV cache only if profiling shows concatenation overhead. Measure same prompt IDs and requested output lengths. Gate: raw JSON+CSV and hardware/version metadata, results table with units and honest limitations. No required speedup. Stop.
+Build CLI benchmark runner following BENCHMARKS.md. Compare HF explicit greedy loop with like-for-like cache settings, and InferGrain no-cache/cache. Add preallocated KV cache only if profiling shows concatenation overhead. Measure same prompt IDs and requested output lengths. Gate: raw JSON+CSV and hardware/version metadata, results table with units and honest limitations. No required speedup. Stop.
 
 ## 3A — Weight-only INT8
 Implement quantization/dequantization, zero row handling, artifact metadata, selected linear weight replacement, storage accounting. Tests: zero, constant, mixed sign, extreme finite values; shape preserving and deterministic; measure error against fp32 and small held-out text PPL. Compare packed weight bytes and actual runtime memory. Gate: tests and report; no speed claim without timing. Stop.

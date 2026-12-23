@@ -4,12 +4,13 @@ from pathlib import Path
 
 import pytest
 import torch
+from safetensors import safe_open
 from safetensors.torch import save_model
 
-from nanoinfer import InferenceEngine
-from nanoinfer.config import GPT2Config
-from nanoinfer.models.gpt2 import GPT2
-from nanoinfer.quantization.int4 import (
+from infergrain import InferenceEngine
+from infergrain.config import GPT2Config
+from infergrain.models.gpt2 import GPT2
+from infergrain.quantization.int4 import (
     Int4Linear,
     dequantize,
     load_int4,
@@ -82,13 +83,18 @@ def test_snapshot(tmp_path):
     save_int4(small, path, revision="test")
     restored = load_int4(model, path, revision="test")
     assert torch.equal(restored(inputs), logits)
+    with safe_open(path, framework="pt") as snapshot:
+        metadata = snapshot.metadata()["infergrain"]
+    legacy = tmp_path / "legacy.safetensors"
+    save_model(small, str(legacy), metadata={"nanoinfer": metadata})
+    assert torch.equal(load_int4(model, legacy, revision="test")(inputs), logits)
     with pytest.raises(ValueError):
         load_int4(model, path, revision="wrong")
     small.h[0].attn.c_attn.codes[0, 0] = 8
     save_int4(small, path, revision="test")
     with pytest.raises(ValueError, match="reserved"):
         load_int4(model, path, revision="test")
-    save_model(small, str(path), metadata={"nanoinfer": "{}"})
+    save_model(small, str(path), metadata={"infergrain": "{}"})
     with pytest.raises(ValueError):
         load_int4(model, path, revision="test")
 

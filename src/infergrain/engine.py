@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from nanoinfer.device import resolve_device
-from nanoinfer.generation import GenerationResult, greedy
-from nanoinfer.loader import load_local
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.device import resolve_device
+from infergrain.generation import GenerationResult, greedy
+from infergrain.loader import load_local
+from infergrain.models.gpt2 import GPT2
 
 if TYPE_CHECKING:
     from transformers import PreTrainedTokenizerBase
@@ -49,7 +49,7 @@ class InferenceEngine:
     ) -> "InferenceEngine":
         """Resolve the official ID to weights/gpt2 or use a local folder directly."""
         if dtype != "float32":
-            raise ValueError("NanoInfer requires float32")
+            raise ValueError("InferGrain requires float32")
         if not local_files_only:
             raise ValueError("download separately and use local_files_only=True")
         path = Path(model_id_or_path)

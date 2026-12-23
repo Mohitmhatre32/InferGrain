@@ -1,6 +1,10 @@
 # Project progress
-State — Phase 4B device selection implemented. Linux and CUDA validation pending.
-Phase 4 GPU kernel gate remains BLOCKED. Stopped before Phase 5.
+State — Phase 5 local packaging complete on Windows CPU. No public release.
+
+The current package, import and command are `infergrain`. Earlier entries
+retain the names used when the experiments ran. For current commands see
+[installation](README.md) and [notebook generation](benchmarks/README.md).
+
 - [x] Phase 0 — user environment preflight
 - [x] Phase 1A — tiny independent model and reference parity
 - [x] Phase 1B — pretrained loading and generation
@@ -8,10 +12,12 @@ Phase 4 GPU kernel gate remains BLOCKED. Stopped before Phase 5.
 - [x] Phase 2B — reproducible benchmark suite
 - [x] Phase 3A — INT8
 - [x] Phase 3B — INT4 (experimental)
-- [ ] Phase 4 — BLOCKED, no CUDA device or runtime available
+- [ ] Phase 4 — custom GPU kernel pending, no local CUDA device
 - [x] Phase 4B — automatic FP32 device selection and CPU fallback
-- [ ] Windows/Linux workflow execution and CUDA hardware parity
-- [ ] Phase 5 — packaging
+- [x] Phase 4C — Linux and NVIDIA CUDA parity on Colab
+- [ ] Manual Windows/Linux GitHub workflow execution
+- [x] Phase 4D — extended GPU comparison with Hugging Face
+- [x] Phase 5 — local packaging
 
 ## Recorded evidence
 ### 2026-12-22 — Phase 0
@@ -393,3 +399,128 @@ the Phase 1B example's 16 IDs. Simulated CUDA selection and failure checks
 passed. No CUDA timing or parity claim. WSL listed only docker-desktop and
 the Docker Linux engine was offline. Parsed the workflow YAML locally and
 confirmed both OS entries. No hosted workflow, Linux run, installs or pushes.
+
+### 2026-12-23 — Phase 4C notebook preparation
+Open notebooks/NanoInfer_Colab.ipynb in a fresh hosted GPU runtime. Execute
+the six code cells in order and save NanoInfer-results.zip before disconnecting.
+The notebook embeds a source snapshot. Regenerate after source edits with
+`python scripts/build_colab.py`. No pretrained weights or credentials are embedded.
+
+Ruff and nbformat validation passed. Compiled all six cells. A Windows CPU
+rehearsal used a temporary local wheel install, existing dependencies and the
+local checkpoint in place of Linux detection and network downloads. All six
+CPU prompt/cache comparisons passed. Two CPU benchmark rows and the ZIP
+were generated in temporary storage. The Colab browser download, Linux install
+and NVIDIA checks have not run. Review hosted JSON and CSV before claiming parity.
+
+### 2026-12-23 — Phase 4C hosted evidence
+Reviewed the supplied results.json and summary.csv from the Colab run at
+13:20:38 UTC. Verified the checkpoint hash, 20 raw timing trials, all CSV
+summaries and 12 reported prompt comparisons. All eight generated IDs per
+comparison matched CPU. Maximum reported absolute error was 0.000198364
+within the combined FP32 allowance (rtol and atol both 1e-4).
+
+Linux x86-64, Python 3.13.18, Torch 2.14.1+cu130, Transformers 5.24.1,
+Tesla T4 driver 580.82.07, Intel Xeon 2 GHz with two CPU threads.
+GPT-2 Small FP32 batch 1, prompt IDs 0–15, 16 fixed outputs, 2 warmups
+and 5 repeats. Both devices generated the same IDs. Median decode rates
+were 7.42 and 21.40 tok/s on CPU, 90.73 and 104.21 tok/s on GPU (cache
+off and on respectively). Cached median total was 829.53 ms on CPU and
+155.18 ms on GPU. This was NanoInfer only. Windows CUDA is untested.
+
+### Phase 4D — GPU comparison prepared
+Added benchmarks/gpu_matrix.py, tests/test_gpu_matrix.py and
+scripts/build_gpu_colab.py. Shared setup with scripts/build_colab.py.
+Generated notebooks/NanoInfer_4D_GPU.ipynb. See benchmarks/README.md.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+& $py scripts/build_gpu_colab.py
+& $py -m ruff check .
+& $py -m pytest -q
+```
+
+Ruff passed. 93 offline tests passed with three existing HF warnings.
+Validated notebook format and compiled all six code cells. Windows CPU
+rehearsal with installed dependencies and the local checkpoint passed three
+natural prompts and all four 16/16 configurations through ZIP creation.
+The test harness substituted CPU for CUDA and skipped Colab-specific
+installation, network access and browser download. Awaiting the hosted
+60-configuration run. No Phase 4D GPU speed or memory claims yet.
+
+### 2026-12-23 — Phase 4D hosted results
+Reviewed the supplied NanoInfer-4D-results JSON and CSV. Verified both hashes,
+300 samples and 60 summaries for 15 workloads, two engines and both cache modes.
+All three natural and 15 synthetic comparisons matched greedy IDs and passed
+the combined FP32 tolerance. Maximum prompt error was 0.00174713 at 512 tokens.
+Tesla T4, Torch 2.14.1+cu130, Transformers 5.24.1, eager FP32, batch 1,
+two warmups, five trials per mode. At 512/64 median cached generation took
+680.80 ms in NanoInfer and 718.42 ms in HF. NanoInfer won 14/15 cached and
+4/15 uncached total latency comparisons. Additional peak GPU allocation
+was higher for NanoInfer throughout. Shared Colab timings varied substantially.
+
+### 2026-12-23 — Phase 5 local developer package
+
+Added the console entry point and module launcher, an example, CLI tests,
+archive rules and [release checklist](docs/RELEASE.md). Both commands call
+the independent FP32 engine. The CLI defaults to automatic device selection
+and KV caching. The Python API keeps its previous cache default.
+
+Windows 11, Python 3.12.10, CPU. Used the existing development environment
+for the build and tests. Used a separate venv without system site packages
+and a local wheel directory populated with pip download for installation.
+
+```powershell
+$py = ".\.cache\phase1\Scripts\python.exe"
+& $py scripts/preflight.py
+& $py -m ruff check .
+& $py -m pytest -q
+& $py -m pytest -q -m "integration and not cuda"
+& $py -c "from setuptools.build_meta import build_sdist; print(build_sdist('dist'))"
+& $py -m pip wheel --no-cache-dir --no-build-isolation --no-deps --no-index --wheel-dir dist dist/nanoinfer_educational-0.0.1.tar.gz
+python -m venv .cache/phase5
+$clean = ".\.cache\phase5\Scripts\python.exe"
+& $clean -m pip install --no-index --no-cache-dir --find-links .cache/phase5-wheels dist/nanoinfer_educational-0.0.1-py3-none-any.whl
+```
+
+Ruff passed. 103 offline tests passed with 7 deselected and three existing
+Transformers deprecation warnings. Five pretrained CPU tests passed.
+Both archives contain all runtime modules and exclude model weights,
+virtual environments and benchmark results. The previous Linux/T4
+experiments covered the engine. The packaged CLI still needs Linux and CUDA
+validation. No public release, project license selection or custom kernel.
+
+The [clean install checks](docs/RELEASE.md) passed from a temporary directory
+outside the checkout with Hugging Face offline. pip check found no conflicts.
+Python in isolated mode imported NanoInfer from the new venv's site-packages.
+The console reported 0.0.1. With Torch 2.14.0 and Transformers 5.27.1,
+automatic selection used CPU. The module command continued "Artificial
+intelligence is" with " a new field of research that has been in the works
+for a while now." (16 tokens). The cached CPU console benchmark completed
+two warmups and five measured 16/16 runs. Verified five JSON samples,
+16 generated IDs and one CSV summary row.
+
+### 2026-12-23 — InferGrain rename
+
+Renamed the local distribution, Python package and CLI to `infergrain` 0.0.1.
+Kept compatibility for reading old INT4 metadata and CPU benchmark labels.
+Rebuilt both standalone notebooks with the scripts above and compiled all
+code cells without executing Colab. The generated notebooks stay local.
+
+Windows CPU rerun with the Phase 5 development interpreter and offline mode
+
+```powershell
+& $py -m ruff check .
+& $py -m pytest -q
+& $py -m pytest -q -m "integration and not cuda"
+& $py -c "from setuptools.build_meta import build_sdist; print(build_sdist('dist'))"
+& $py -m pip wheel --no-cache-dir --no-build-isolation --no-deps --no-index --wheel-dir dist dist/infergrain-0.0.1.tar.gz
+& $clean -m pip install --no-index --no-deps --no-cache-dir dist/infergrain-0.0.1-py3-none-any.whl
+```
+
+Ruff passed, 103 offline tests and five pretrained CPU tests passed. Reused
+the isolated Phase 5 environment with the previous distribution still
+installed. Outside the checkout, pip check passed, the import resolved to
+the installed infergrain package and the console reported 0.0.1.
+Generation reproduced the original 16 IDs. The cached benchmark produced
+five samples and one CSV summary. No Linux or GPU rerun for this rename.

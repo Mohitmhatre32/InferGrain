@@ -5,8 +5,8 @@ from time import perf_counter
 
 import torch
 
-from nanoinfer.cache.kv import KVCache
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.cache.kv import KVCache
+from infergrain.models.gpt2 import GPT2
 
 
 @dataclass(frozen=True)

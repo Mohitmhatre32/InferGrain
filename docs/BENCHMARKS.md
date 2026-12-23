@@ -21,6 +21,6 @@ Write raw samples to benchmarks/results/<run_id>.json and a summary CSV (one row
 | Backend | dtype | cache | prompt / output | median TTFT ms | median decode tok/s | peak memory bytes | PPL |
 |---|---|---|---|---|---|---|---|
 | Reference | FP32 | off | TBD | TBD | TBD | TBD | TBD |
-| NanoInfer | FP32 | off | TBD | TBD | TBD | TBD | TBD |
-| NanoInfer | FP32 | on | TBD | TBD | TBD | TBD | TBD |
+| InferGrain | FP32 | off | TBD | TBD | TBD | TBD | TBD |
+| InferGrain | FP32 | on | TBD | TBD | TBD | TBD | TBD |
 Numbers are intentionally absent until measured.

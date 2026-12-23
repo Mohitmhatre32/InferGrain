@@ -48,7 +48,7 @@ First implement transparent weight-only INT8 (symmetric per output channel; scal
 Measure before custom code. Start with PyTorch eager CUDA and compare equivalent FP32/FP16 paths. Use Triton or supported backend for a standalone selected bottleneck e.g. row-wise stable softmax. Validate odd widths, tails, extreme values and dtype tolerances before integrating. Kernel benchmark independent from end-to-end. If CUDA/Triton unavailable on the user's OS, keep CPU work and document blockers; do not force a system migration. Flash/SDPA may be separate optimized backend; never pretend library operator is custom CUDA. CUDA graphs, KV preallocation, fusion are optional follow-ups after correctness, no fixed speedup promised.
 
 ## 10. Proposed layout (create as phases require)
-src/nanoinfer/{config.py,loader.py,engine.py,generation.py,metrics.py,models/gpt2.py,layers/{attention.py,mlp.py},cache/kv.py,quantization/{int8.py,int4.py},kernels/softmax.py,cli.py}
+src/infergrain/{config.py,loader.py,engine.py,generation.py,metrics.py,models/gpt2.py,layers/{attention.py,mlp.py},cache/kv.py,quantization/{int8.py,int4.py},kernels/softmax.py,cli.py}
 tests/{test_shapes.py,test_attention.py,test_model.py,test_generation.py,test_cache.py,test_quantization.py,test_reference.py,test_kernels.py}
 benchmarks/{run.py,eval.py,results/}
 Do not generate empty placeholder files to suggest completed implementation. Public interfaces and names may evolve only with documentation and test updates.

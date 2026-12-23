@@ -3,12 +3,15 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nanoinfer-educational"
+name = "infergrain"
 version = "0.0.1"
-description = "Educational inference engine starter"
+description = "Educational GPT-2 inference with PyTorch, greedy decoding and optional KV caching"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["torch>=2.4", "transformers>=4.50", "safetensors>=0.4", "numpy>=1.26"]
+
+[project.scripts]
+infergrain = "infergrain.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.9", "psutil>=5.9"]

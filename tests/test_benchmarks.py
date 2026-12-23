@@ -11,9 +11,9 @@ from transformers import GPT2LMHeadModel
 
 from benchmarks import run
 from benchmarks.compare import evaluate, measure
-from nanoinfer.config import GPT2Config
-from nanoinfer.loader import load_weights
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.config import GPT2Config
+from infergrain.loader import load_weights
+from infergrain.models.gpt2 import GPT2
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +33,7 @@ def models():
         hf = GPT2LMHeadModel(config).eval()
         nano = GPT2(GPT2Config())
     load_weights(nano, hf.state_dict())
-    return {"HF": hf, "NanoInfer": nano}
+    return {"HF": hf, "InferGrain": nano}
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_quality_uses_every_valid_target(models):
     assert len(checks) == 4
     losses = []
     for size in checks[0]["window_lengths"]:
-        logits = models["NanoInfer"](torch.arange(size)[None])[0].log_softmax(-1)
+        logits = models["InferGrain"](torch.arange(size)[None])[0].log_softmax(-1)
         losses.extend(-logits[i, i + 1].item() for i in range(size - 1))
     for row in checks:
         assert row["targets"] == len(losses)
@@ -109,7 +109,7 @@ def test_workload_files_and_mismatch(monkeypatch, tmp_path):
         }
 
     monkeypatch.setattr(run, "measure", fake)
-    models = {"HF": None, "NanoInfer": None}
+    models = {"HF": None, "InferGrain": None}
     quality = [
         {"backend": name, "cache": cache, "ppl": 2, "max_abs": 0, "mean_abs": 0}
         for name in models

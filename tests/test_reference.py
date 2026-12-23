@@ -5,9 +5,9 @@ import torch
 from transformers import GPT2Config as ReferenceConfig
 from transformers import GPT2LMHeadModel
 
-from nanoinfer.config import GPT2Config
-from nanoinfer.loader import load_weights
-from nanoinfer.models.gpt2 import GPT2
+from infergrain.config import GPT2Config
+from infergrain.loader import load_weights
+from infergrain.models.gpt2 import GPT2
 
 
 @pytest.fixture(scope="module")

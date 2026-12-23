@@ -1,4 +1,4 @@
-# NanoInfer — repository instructions for Codex
+# InferGrain — repository instructions for Codex
 
 ## Mission
 Build an educational, independently implemented inference engine for GPT-2 Small (124M), then optimize it using measured results. Prioritize understanding, numerical correctness and reproducibility over feature count and headline speed. This is not an LLM training project and is not a clone of the LFM3 engine.
@@ -26,7 +26,7 @@ Build an educational, independently implemented inference engine for GPT-2 Small
 10. Every phase ends with a runnable command, test results (or explicit unmet blockers), a brief educational explanation and a checklist of acceptance criteria. Never report unrun tests as passed.
 
 ## Code conventions
-- Python 3.11+; package in src/nanoinfer. Prefer pathlib and dataclasses.
+- Python 3.11+; package in src/infergrain. Prefer pathlib and dataclasses.
 - Explicit device/dtype movement; no implicit GPU use. Validate tokens, shape, max positions and supported dtype before compute.
 - CPU tests by default; CUDA and pretrained-model tests explicitly marked and skipped with reasons if prerequisites missing.
 - Use pytest, ruff, standard logging and type hints. Avoid expensive import-time actions, global state and silent exception swallowing.
