@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible problem with installation, inference or benchmarking.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first. Use a public example and remove secrets,
+        personal paths and private prompts. Do not attach weights or disclose vulnerabilities here.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest command or Python example that demonstrates the problem.
+      placeholder: |
+        1. Install InferGrain using ...
+        2. Run ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include any relevant error or the first token that differs.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include what you know. If installation failed, include the pip command.
+      placeholder: |
+        InferGrain version or commit, OS, Python and PyTorch versions
+        CPU or GPU model, CUDA version if applicable
+        Model, cache setting, input and output lengths if relevant
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Short redacted traceback or log
+      render: text

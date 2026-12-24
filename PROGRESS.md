@@ -1,5 +1,5 @@
 # Project progress
-State — InferGrain 0.0.1 published on TestPyPI and verified on Windows CPU. Production PyPI pending.
+State — InferGrain 0.0.1 published on PyPI and verified on Windows CPU.
 
 The current package, import and command are `infergrain`. Earlier entries
 retain the names used when the experiments ran. For current commands see
@@ -20,8 +20,33 @@ retain the names used when the experiments ran. For current commands see
 - [x] Phase 5 — local packaging
 - [x] Phase 5 — hosted wheel validation
 - [x] TestPyPI 0.0.1 publication and installed wheel verification
+- [x] Production PyPI 0.0.1 publication and CPU generation check
 
 ## Recorded evidence
+### 2026-12-24 — Open-source contributions
+
+Added [contributor instructions](CONTRIBUTING.md), README links, three
+GitHub issue forms and a pull request checklist. Checked the YAML fields,
+form links and local Markdown file targets. On Windows CPU,
+`python -m ruff check .` passed and `python -m pytest -q` passed 103 tests
+with 7 deselected and three existing Transformers warnings. The public
+GitHub API returned 404 for the repository during this check. Public
+visibility, Issues settings and live template rendering remain unverified.
+
+### 2026-12-23 — Production PyPI 0.0.1
+
+[Run #2](https://github.com/Mohitmhatre32/InferGrain/actions/runs/51398746283)
+at `ce864e0` completed both jobs. Downloaded the [PyPI wheel](https://pypi.org/project/infergrain/0.0.1/)
+using `python -m pip --isolated download --no-deps --only-binary=:all: infergrain`
+and the source archive from its registry URL. Both matched the tested
+TestPyPI files byte for byte. Both provenance records identified
+`publish-pypi.yml` and the `pypi` environment with matching file digests.
+
+Installed the production wheel into a separate target using existing
+dependencies on Windows CPU with Python 3.12.10. Confirmed the import
+path outside the checkout. Cached generation for "Artificial intelligence is"
+reproduced the expected 16 token IDs using the local GPT-2 checkpoint.
+
 ### Production workflow preparation
 
 Added the [manual production workflow](.github/workflows/publish-pypi.yml)

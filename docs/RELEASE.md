@@ -52,10 +52,10 @@ for available diagnostics. Regenerate after rebuilding the wheel.
 ## Naming and distribution
 
 The distribution, Python module and console command all use `infergrain`
-at version 0.0.1. The [PyPI](https://pypi.org/pypi/infergrain/json) and
-[TestPyPI](https://test.pypi.org/pypi/infergrain/json) project lookups
-returned HTTP 404 on 2026-12-23. This does not reserve the name or establish
-trademark clearance. Recheck before publishing.
+at version 0.0.1. The [production release](https://pypi.org/project/infergrain/0.0.1/)
+and [TestPyPI release](https://test.pypi.org/project/infergrain/0.0.1/)
+contain identical files. The hashes in the TestPyPI table below apply
+to both registries.
 
 Earlier local builds used `nanoinfer-educational` and imported `nanoinfer`.
 Use a fresh environment and update scripts to import `infergrain`.

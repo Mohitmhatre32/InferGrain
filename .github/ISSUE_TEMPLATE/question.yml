@@ -1,0 +1,21 @@
+name: Usage question
+description: Get help with installation, inference or interpreting results.
+title: "[Question] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [quick start](https://github.com/Mohitmhatre32/InferGrain#quick-start)
+        and existing issues first. Leave out private prompts, paths, credentials and model files.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like help with?
+      description: Describe your goal and the part that is unclear.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What have you tried?
+      description: Include a short example, relevant versions and your CPU or GPU if helpful.

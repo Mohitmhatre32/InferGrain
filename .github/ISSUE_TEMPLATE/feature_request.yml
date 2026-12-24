@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a capability, API improvement or documentation change.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first. Ideas from users and first-time contributors are welcome.
+        Use public examples and omit credentials and private prompts.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: Share the desired behavior, a sample command or a documentation example.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or trade-offs
+      description: Mention workarounds, compatibility concerns or performance costs you have considered.

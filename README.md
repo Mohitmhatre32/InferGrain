@@ -8,13 +8,34 @@ The INT8 and packed INT4 weight experiments are CPU-only.
 InferGrain code is available under the [MIT license](https://github.com/Mohitmhatre32/InferGrain/blob/main/LICENSE). Model weights,
 tokenizer files and dependencies have their own licenses.
 
-## Local installation
+## Get help and contribute
+
+You can help with a bug report, a small example, a documentation fix or a code change.
+You can run the default tests on a CPU without downloading GPT-2 weights.
+
+| What would you like to do? | Where to start |
+|---|---|
+| Report a bug | [Search existing issues](https://github.com/Mohitmhatre32/InferGrain/issues?q=is%3Aissue) or [open a bug report](https://github.com/Mohitmhatre32/InferGrain/issues/new?template=bug_report.yml). Include a small example and what you expected. |
+| Suggest an improvement | [Request a feature](https://github.com/Mohitmhatre32/InferGrain/issues/new?template=feature_request.yml) and describe the problem it would solve. |
+| Ask a usage question | [Open a question](https://github.com/Mohitmhatre32/InferGrain/issues/new?template=question.yml) with the command you tried. |
+| Fix something yourself | Follow the [contribution guide](https://github.com/Mohitmhatre32/InferGrain/blob/main/CONTRIBUTING.md) to set up a fork, run tests and submit a pull request. |
+
+Keep private prompts, credentials, model files and security vulnerabilities out of public issues.
+
+## Install from PyPI
 
 Use Python 3.11+ in a fresh virtual environment. On Windows run
 `python -m venv .venv` and `.\.venv\Scripts\Activate.ps1`. On Linux use
 `python3 -m venv .venv` and `source .venv/bin/activate`.
 Select a [PyTorch build](https://pytorch.org/get-started/locally/) for your
-hardware, then install from this checkout or its local wheel.
+hardware, then install [InferGrain](https://pypi.org/project/infergrain/).
+
+```sh
+python -m pip install infergrain
+infergrain --version
+```
+
+### Local development alternatives
 
 ```sh
 python -m pip install .
@@ -22,7 +43,7 @@ python -m pip install .
 python -m pip install dist/infergrain-0.0.1/infergrain-0.0.1-py3-none-any.whl
 ```
 
-InferGrain is currently distributed locally. If upgrading from NanoInfer,
+If upgrading from NanoInfer,
 replace the old import and CLI name with `infergrain`. The local GPT-2
 checkpoint can stay in place. See [release notes](https://github.com/Mohitmhatre32/InferGrain/blob/main/docs/RELEASE.md).
 
@@ -207,6 +228,8 @@ $env:HF_HUB_OFFLINE = "1"
 Expected shape is `[1, 4, 64]`. See [the shape walkthrough](https://github.com/Mohitmhatre32/InferGrain/blob/main/docs/LEARNING.md#phase-1a-walkthrough).
 
 ## Development
+
+For your first change, follow the [step-by-step contribution guide](https://github.com/Mohitmhatre32/InferGrain/blob/main/CONTRIBUTING.md).
 
 Install from the project root with `python -m pip install -e ".[dev]"`.
 The workspace-specific commands above use an existing development interpreter.
